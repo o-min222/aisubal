@@ -15,6 +15,8 @@ import { relationFromRow } from '@/lib/social-rules'
 import { LinkTabs } from '@/components/link-tabs'
 import { Composer } from '@/components/feed/composer'
 import { FeedTimeline } from '@/components/feed/feed-timeline'
+import { PendingPosts } from '@/components/feed/pending-posts'
+import { pendingKey } from '@/lib/pending-rules'
 import { MoimCard } from '@/components/moim/moim-card'
 import { PersonRow } from '@/components/social/person-row'
 import { GroupPolicy } from '@/components/groups/group-card'
@@ -167,9 +169,15 @@ async function GroupTimeline({ groupId, groupName, canPost, asGroup, member, vie
     <>
       {canPost && <Composer me={{ ...composerIdentity(member), groupIdentities: asGroup ? [{ id: groupId, name: groupName }] : [] }} groupId={groupId} groupName={groupName} />}
       {posts.length === 0 ? (
-        <FeedTimeline initial={posts} emptyTitle={st('아직 그룹 글이 없어요')} emptyHint={canPost ? st('첫 글을 남겨보세요. 그룹 멤버에게만 보여요.') : st('가입하면 글을 쓸 수 있어요.')} />
+        <PendingPosts
+          pendingKey={pendingKey(groupId)}
+          serverIds={[]}
+          stream={false}
+          fallback={<FeedTimeline initial={posts} emptyTitle={st('아직 그룹 글이 없어요')} emptyHint={canPost ? st('첫 글을 남겨보세요. 그룹 멤버에게만 보여요.') : st('가입하면 글을 쓸 수 있어요.')} />}
+        />
       ) : (
         <InfiniteList key={base} className="inf-cards" hasMore={totalPages > 1} load={more} storageKey={base}>
+          <PendingPosts pendingKey={pendingKey(groupId)} serverIds={posts.map((p) => p.id)} stream={false} />
           <FeedTimeline initial={posts} />
         </InfiniteList>
       )}

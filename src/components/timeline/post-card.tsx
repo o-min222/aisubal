@@ -72,7 +72,6 @@ export function PostCard({
   isReply = false,
   replyTo,
   afterDeleteHref,
-  expandImage = false,
   onReply,
 }: {
   post: TimelinePost
@@ -89,8 +88,6 @@ export function PostCard({
   replyTo?: string | ReplyToRef | null
   /** root card in a detail view: where to go after a delete that leaves no tombstone */
   afterDeleteHref?: string
-  /** A115: on a thread page, tap the image to open a view-only lightbox */
-  expandImage?: boolean
   /** A118: on a feed reply card, open the 대댓글 composer */
   onReply?: () => void
 }) {
@@ -327,21 +324,13 @@ export function PostCard({
             </a>
           )}
 
-          {post.imageUrl && (expandImage ? (
+          {/* A150: every post image opens full size (feed cards too, not only the thread page) */}
+          {post.imageUrl && (
             <ExpandableImage
               src={post.imageUrl}
               className={`tc-image mt-2 rounded-xl border border-n-eee w-auto object-cover${isReply ? ' tc-image-reply' : ''}`}
             />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={post.imageUrl}
-              alt=""
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              className={`tc-image mt-2 rounded-xl border border-n-eee w-auto object-cover${isReply ? ' tc-image-reply' : ''}`}
-            />
-          ))}
+          )}
 
           {(menuKind === 'feed' || menuKind === 'agora') && (
             <ReactionChips postId={post.id} surface={menuKind} initialLiked={post.likedByMe} initialCount={post.likeCount} reactionCount={post.reactionCount} disabled={!canLike || gone} />

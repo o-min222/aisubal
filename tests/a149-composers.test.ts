@@ -40,20 +40,23 @@ describe('A149 composer characterization', () => {
   it('quick composer (/feed): grows to 160px, Ctrl+Enter posts real/members, send button only with text', async () => {
     const { page, sent, close } = await open('/feed')
     const input = 'section.qc textarea.qc-input'
-    await expect(page.locator('section.qc .qc-send').count()).resolves.toBe(0)
+    // A150: the send slot is always there (so the field never narrows) but hidden until there's text
+    await expect(page.locator('section.qc .qc-send').isVisible()).resolves.toBe(false)
     const h0 = await height(page, input)
     await page.fill(input, lines(30))
     const h1 = await height(page, input)
     expect(h1).toBeGreaterThan(h0)
     expect(h1).toBeLessThanOrEqual(161)
-    await expect(page.locator('section.qc .qc-send').count()).resolves.toBe(1)
+    await expect(page.locator('section.qc .qc-send').isVisible()).resolves.toBe(true)
     await page.fill(input, '빠른 글')
     await page.locator(input).press('Control+Enter')
     await page.waitForTimeout(400)
     expect(sent).toHaveLength(1)
     expect(sent[0].url).toBe('/api/feed')
     expect(sent[0].body).toMatchObject({ body: '빠른 글', postedAs: 'real' })
-    expect(Object.keys(sent[0].body).sort()).toEqual(['agentInteraction', 'body', 'postedAs', 'visibility'])
+    // A150: link previews ride along like the full composer's (none here)
+    expect(Object.keys(sent[0].body).sort()).toEqual(['agentInteraction', 'body', 'postedAs', 'urls', 'visibility'])
+    expect(sent[0].body.urls).toEqual([])
     await close()
   }, 60_000)
 

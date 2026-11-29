@@ -57,7 +57,6 @@ export function FeedCommentThread({
         <PostCard
           post={post}
           isReply
-          expandImage
           replyTo={replyTo}
           likeEndpoint={postApi(mode, post.id, 'like')}
           likersEndpoint={postApi(mode, post.id, 'likers')}

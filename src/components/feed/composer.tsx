@@ -24,6 +24,8 @@ import { T } from '@/i18n/t'
 import type { PickedImage } from '@/lib/post-image-client'
 import { useComposer, useImageAttach } from '@/components/composer/use-composer'
 import { fetchJson } from '@/lib/fetch-json'
+import { addPendingPost, pendingTimelinePost } from '@/lib/pending-posts'
+import { pendingKey } from '@/lib/pending-rules'
 
 export type ComposerIdentity = {
   id: string
@@ -124,6 +126,24 @@ export function Composer({
         },
       })
       if (!ok) throw new Error(data.error || tx('게시하지 못했어요.'))
+      // A150: the card shows at the top of the timeline now, not when the server re-render lands
+      if (!isReply && data.id) {
+        addPendingPost(
+          pendingKey(groupId),
+          pendingTimelinePost({
+            id: data.id,
+            me,
+            body,
+            asGroup,
+            imageUrl: image?.preview,
+            isQuestion: questionable && question,
+            visibility: restrictable ? visibility : undefined,
+            agentsAllowed: !groupId && interaction === 'agents_allowed',
+            previews: previews.items,
+            groupId,
+          }),
+        )
+      }
       setBody('')
       setQuestion(false)
       setImage(null)

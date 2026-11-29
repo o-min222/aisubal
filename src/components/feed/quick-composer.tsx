@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { ArrowUp, ImagePlus, Maximize2 } from 'lucide-react'
+import { ArrowUp, ImagePlus, Loader2, Maximize2, X } from 'lucide-react'
 import { UserAvatar } from '@/components/user-avatar'
 import { Composer, type ComposerIdentity } from '@/components/feed/composer'
 import { useT, tn, tx } from '@/i18n/client'
@@ -13,18 +13,23 @@ import { ComposerTextarea } from '@/components/composer/composer-frame'
 import { useComposer, useImageAttach } from '@/components/composer/use-composer'
 import { applyStarter, QUICK_PLACEHOLDER, QUICK_STARTERS } from '@/lib/quick-post-rules'
 import { fetchJson } from '@/lib/fetch-json'
+import { LinkCarousel } from '@/components/link-carousel'
+import { useLinkPreviews } from '@/hooks/use-link-previews'
+import { addPendingPost, pendingTimelinePost } from '@/lib/pending-posts'
+import { pendingKey } from '@/lib/pending-rules'
 
 /**
  * A62: the feed-top composer. Starter chips prefill a sentence (no category is forced),
  * 스크린샷 한 장 picks an image, ⤢ opens the full composer with what's typed.
  * A102: Enter is a newline (the field grows); posting is the button, or Cmd/Ctrl+Enter on a keyboard.
+ * A150: an image and link previews stay in this compact form (no need to open the full composer for them);
+ * the send slot is always reserved so the field never changes width when the first character is typed.
  */
 export function QuickComposer({ me }: { me: ComposerIdentity }) {
   const router = useRouter()
   const tr = useT()
   const [expanded, setExpanded] = useState(false)
-  // an image goes with the full composer (preview, 공유범위)
-  const attach = useImageAttach(null, () => setExpanded(true))
+  const attach = useImageAttach(null)
   const { image, setImage, uploading } = attach
   // A97: the 질문해요 chip is a switch: the post is saved as a question (a 질문 tag before the text), no sentence is typed for you
   const [question, setQuestion] = useState(false)
@@ -41,16 +46,36 @@ export function QuickComposer({ me }: { me: ComposerIdentity }) {
           agentInteraction: me.agentInteraction ?? 'agents_allowed',
           visibility: me.visibility ?? 'members',
           ...(question ? { isQuestion: true } : {}),
+          urls: previews.urls,
+          ...(image ? { imagePath: image.path } : {}),
         },
       })
       if (!ok) throw new Error(data.error || tn('게시하지 못했어요.'))
+      if (data.id) {
+        addPendingPost(
+          pendingKey(),
+          pendingTimelinePost({
+            id: data.id,
+            me,
+            body: text,
+            imageUrl: image?.preview,
+            isQuestion: question,
+            visibility: me.visibility ?? 'members',
+            agentsAllowed: (me.agentInteraction ?? 'agents_allowed') === 'agents_allowed',
+            previews: previews.items,
+          }),
+        )
+      }
       setBody('')
+      setImage(null)
+      previews.reset()
       setQuestion(false)
       toast.success(tn('게시했어요'))
       router.push(postedHref('/feed', data.id))
       router.refresh()
     },
   })
+  const previews = useLinkPreviews(body)
   const starters = useMemo(() => QUICK_STARTERS.filter((s) => s.prefill).map((s) => tr(s.prefill!)), [tr])
 
   function starter(id: string) {
@@ -74,7 +99,7 @@ export function QuickComposer({ me }: { me: ComposerIdentity }) {
           className="qc-full"
           onPosted={() => { setExpanded(false); setBody(''); setImage(null); setQuestion(false) }}
         />
-        <button type="button" className="qc-fold" onClick={() => { setExpanded(false); setImage(null) }}><T>접기</T></button>
+        <button type="button" className="qc-fold" onClick={() => setExpanded(false)}><T>접기</T></button>
       </div>
     )
   }
@@ -94,23 +119,39 @@ export function QuickComposer({ me }: { me: ComposerIdentity }) {
             rows={1}
             onChange={(e) => setBody(e.target.value)}
             onSubmitShortcut={() => void submit()}
-            placeholder={tr(QUICK_PLACEHOLDER)}
+            placeholder={image ? tr('이미지에 한 줄 설명을 붙여 주세요') : tr(QUICK_PLACEHOLDER)}
             aria-label={tx('게시물 내용')}
           />
+          <button type="button" className="qc-attach" onClick={attach.open} disabled={uploading || Boolean(image)} aria-label={tx('이미지 한 장')} title={tx('이미지 한 장')}>
+            {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
+          </button>
         </div>
         <button type="button" className="qc-icon" onClick={() => setExpanded(true)} aria-label={tx('크게 쓰기')} title={tx('크게 쓰기')}>
           <Maximize2 className="w-4 h-4" />
         </button>
-        {body.trim() && (
-          <button type="button" className="qc-send" onClick={() => void submit()} disabled={busy} aria-label={tx('게시')}>
-            <ArrowUp className="w-4 h-4" />
-          </button>
-        )}
+        {/* always in the row (hidden while empty) so typing the first character doesn't narrow the field */}
+        <button type="button" className="qc-send" onClick={() => void submit()} disabled={busy || !body.trim()} aria-label={tx('게시')} aria-hidden={!body.trim() || undefined} tabIndex={body.trim() ? undefined : -1} data-idle={!body.trim() || undefined}>
+          <ArrowUp className="w-4 h-4" />
+        </button>
       </div>
+      {image && (
+        <div className="qc-extra">
+          <div className="composer-image qc-image">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image.preview} alt="" />
+            <button type="button" className="composer-image-x" onClick={() => setImage(null)} aria-label={tx('이미지 빼기')}><X className="w-3.5 h-3.5" /></button>
+          </div>
+        </div>
+      )}
+      {previews.items.length > 0 && (
+        <div className="qc-extra">
+          <LinkCarousel items={previews.items} onRemove={previews.remove} />
+        </div>
+      )}
       {pii && <p role="alert" className="qc-pii"><T s="{pii} 멤버 모두가 볼 수 있어요. 지우거나 가려주세요." vars={{ pii }} /></p>}
       <div className="qc-chips chip-row">
         {QUICK_STARTERS.map((s) => (
-          <button key={s.id} type="button" className="qc-chip" onClick={() => starter(s.id)} disabled={s.id === 'shot' && uploading} aria-pressed={s.id === 'ask' ? question : undefined}>
+          <button key={s.id} type="button" className="qc-chip" onClick={() => starter(s.id)} disabled={s.id === 'shot' && (uploading || Boolean(image))} aria-pressed={s.id === 'ask' ? question : undefined}>
             {s.id === 'shot' && <ImagePlus className="w-3.5 h-3.5" />}
             {s.id === 'shot' && uploading ? <T>올리는 중…</T> : <T>{s.label}</T>}
           </button>

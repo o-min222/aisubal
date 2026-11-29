@@ -1189,11 +1189,18 @@ code, pre, .font-mono {
   -webkit-user-select: none;
   -webkit-user-drag: none;
 }
-body.img-lb-open .bottom-tabs, body.img-lb-open .top-bar, body.img-lb-open .compose-fab { visibility: hidden; }
+body.img-lb-open .bottom-tabs, body.img-lb-open .top-bar, body.img-lb-open .compose-fab, body.img-lb-open [data-sonner-toaster] { visibility: hidden; }
 .img-lb { position: fixed; inset: 0; z-index: 100; background: #000; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .img-lb-img { max-width: min(100vw, 100%); max-height: 100dvh; object-fit: contain; transform-origin: center center; cursor: zoom-in; }
 .img-lb-x { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); z-index: 1; width: 40px; height: 40px; border: 0; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .img-lb-x:hover { background: rgba(255,255,255,.22); }
+/* A150: a quick fade/scale in; a released swipe springs back; no motion when the reader asks for less */
+.img-lb { animation: img-lb-in .18s var(--ease-out, ease-out); }
+.img-lb-img { transition: transform .2s var(--ease-out, ease-out); }
+.img-lb.is-dragging .img-lb-img { transition: none; }
+@keyframes img-lb-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .img-lb { animation: none; } .img-lb-img { transition: none; } }
+.img-lb-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .agent-chip {
   display: inline-flex;
   align-items: center;
@@ -2384,6 +2391,10 @@ button.rp-link { width: 100%; text-align: left; font: inherit; cursor: pointer; 
 .timeline-list.timeline-stream { gap: 0; background: var(--n-fff); border: 1px solid var(--n-e5e5e5); border-radius: 14px; overflow: hidden; }
 .timeline-stream > .timeline-card { border: 0; border-radius: 0; border-bottom: 1px solid var(--n-eee); padding: 14px 16px 6px; transition: background-color .12s; }
 .timeline-stream > .timeline-card:last-child { border-bottom: 0; }
+/* A150: just-sent posts sit above the server list; keep the divider (stream) or the card gap (cards) between them */
+.timeline-stream.pending-posts > .timeline-card:last-child { border-bottom: 1px solid var(--n-eee); }
+.timeline-list.pending-posts:not(.timeline-stream) { margin-bottom: 10px; }
+@media (max-width: 767px) { .timeline-list.pending-posts:not(.timeline-stream) { margin-bottom: 0; } }
 @media (hover: hover) { .timeline-stream > .timeline-card:hover { background: var(--n-fafafa); } }
 .timeline-stream .agents-ok-chip { display: none; }
 .thread-surface .agents-ok-chip { display: none; } /* the meta row under the post says it (and has the owner toggle) */
@@ -3169,6 +3180,14 @@ a.notif-pop-all:hover { background: var(--n-fafafa); }
 .qc-open { gap: 2px; }
 .qc-fold { align-self: flex-end; font-size: 12.5px; color: var(--n-777); min-height: 32px; padding: 0 6px; }
 .qc-fold:hover { color: var(--n-111); }
+.qc-attach { flex: 0 0 auto; align-self: flex-end; width: 32px; height: 32px; margin: 0 -8px 0 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: var(--n-888); }
+.qc-attach:hover:not(:disabled) { color: var(--n-111); background: var(--n-ececea); }
+.qc-attach:disabled { opacity: .45; }
+.qc-send[data-idle] { visibility: hidden; }
+/* A150: an attached image and link previews sit under the field, aligned with it */
+.qc-extra { padding-left: 40px; min-width: 0; }
+.qc-extra .composer-image { margin: 0; }
+.qc-extra .composer-image img { max-height: 160px; }
 .composer-image { position: relative; display: inline-block; margin: 4px 0; }
 .composer-image img { display: block; max-height: 180px; max-width: 100%; border-radius: 12px; border: 1px solid var(--n-eee); }
 .composer-image-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; display: inline-flex; align-items: center; justify-content: center; }

@@ -13,6 +13,7 @@ import { QuickComposer } from '@/components/feed/quick-composer'
 import { FeedFilter } from '@/components/feed/feed-filter'
 import { FeedBoard } from '@/components/feed/feed-board'
 import { FeedTimeline } from '@/components/feed/feed-timeline'
+import { pendingKey } from '@/lib/pending-rules'
 import { T } from '@/i18n/t'
 import { msg } from '@/i18n/translate'
 import { getT } from '@/i18n/server'
@@ -85,6 +86,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
         load={more}
         storageKey={here}
         empty={EMPTY[scope]}
+        pendingKey={pendingKey()}
       />
     </div>
   )
