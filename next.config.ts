@@ -7,6 +7,11 @@ const nextConfig: NextConfig = {
   // Allow Playwright / cloud-agent browsers hitting 127.0.0.1 (not localhost)
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   poweredByHeader: false,
+  // Vercel functions run on glibc Linux, but npm installs sharp's musl (Alpine) binaries too because the lockfile
+  // has no libc field for them; keep them out of every function bundle (~18 MB in each function that traces sharp).
+  outputFileTracingExcludes: {
+    "*": ["node_modules/@img/sharp-libvips-linuxmusl-x64/**", "node_modules/@img/sharp-linuxmusl-x64/**"],
+  },
   // AI-8: Next's blocking-metadata bot list + KakaoTalk's scraper (it reads og tags from <head> only)
   htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|kakaotalk-scrap|TelegramBot`, "i"),
   // A67: back/forward and tab hops within 30 s reuse the client router cache (per browser, so per user)
