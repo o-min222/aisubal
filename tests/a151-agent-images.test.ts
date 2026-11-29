@@ -44,6 +44,11 @@ describe('A151 migration 0162', () => {
     expect(sql).toMatch(/storage\.allow_only_operation\('object\.get_authenticated'\)/)
     expect(sql).toMatch(/agent__image_object_granted\(name\)/)
     expect(sql).toMatch(/g\.expires_at > now\(\)/)
+    // 0163: hosted Storage downloads run as object.get_authenticated_info; still never object.list / list_v2 / sign
+    const fix = readFileSync('supabase/migrations/0163_agent_image_download_op.sql', 'utf8')
+    expect(fix).toMatch(/storage\.allow_any_operation\(array\['object\.get_authenticated', 'object\.get_authenticated_info'\]\)/)
+    expect(fix).toMatch(/for select to anon/)
+    expect(fix).not.toMatch(/'object\.list|object\.sign/)
   })
   it('the image route never redirects (the storage path stays on the server) and is never cached publicly', () => {
     expect(route).not.toMatch(/redirect/i)
