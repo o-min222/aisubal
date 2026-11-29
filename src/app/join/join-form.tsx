@@ -103,7 +103,10 @@ export function JoinForm({ initialWaiting, source }: { initialWaiting: number | 
               onChange={(e) => {
                 const v = e.target.value
                 setAnswers((a) => ({ ...a, [q.id]: v }))
-                if (badField === q.id) setBadField(null)
+                if (badField === q.id) {
+                  setBadField(null)
+                  setError(null)
+                }
               }}
               maxLength={JOIN_ANSWER_MAX}
               placeholder={tx(q.placeholder)}
