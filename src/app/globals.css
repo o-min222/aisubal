@@ -3262,6 +3262,7 @@ html:has(.landing) { scroll-snap-type: y proximity; background: #111111; }
   /* the dock is fixed here, so keep room for it under the last peek item */
   .landing.xfade .landing-peek { padding-bottom: 128px; }
   .landing.xfade .xf-snap { display: block; position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; pointer-events: none; }
+  .landing.xfade .xf-snap-top { top: 0; }
   .landing.xfade .xf-snap-0 { top: var(--xf-start); }
   .landing.xfade .xf-snap-1 { top: calc(var(--xf-start) + var(--xf-travel)); }
 }

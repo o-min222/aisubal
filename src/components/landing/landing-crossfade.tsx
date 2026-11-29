@@ -126,6 +126,8 @@ export function LandingCrossfade() {
   // p=0 and p=1 settle points (light proximity snap); only shown in .xfade
   return (
     <>
+      {/* A149: the top is a rest point too, so a peek taller than the screen opens at the logo, not snapped to the crossfade start */}
+      <span className="xf-snap xf-snap-top" aria-hidden />
       <span className="xf-snap xf-snap-0" aria-hidden />
       <span className="xf-snap xf-snap-1" aria-hidden />
     </>

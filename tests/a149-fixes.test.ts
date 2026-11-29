@@ -30,6 +30,9 @@ describe('A149 fixes: page structure', () => {
     const layout = readFileSync('src/components/landing/landing-layout.tsx', 'utf8')
     expect(layout).toMatch(/className="landing-dock only-narrow">\s*\{quickLogin\}\s*<a href="#login" className="landing-cue">/)
     expect(readFileSync('src/components/landing/signed-out-landing.tsx', 'utf8')).toMatch(/quickLogin=\{quickLogin\}/)
+    // the page opens at the logo even when the peek (with room for the dock) is taller than the screen
+    expect(readFileSync('src/components/landing/landing-crossfade.tsx', 'utf8')).toMatch(/xf-snap-top/)
+    expect(readFileSync('src/app/globals.css', 'utf8')).toMatch(/\.landing\.xfade \.xf-snap-top \{ top: 0; \}/)
   })
 
   it('the 404 card sets the localized tab title', () => {
