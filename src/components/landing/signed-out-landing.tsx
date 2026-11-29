@@ -3,7 +3,7 @@ import { getT } from '@/i18n/server'
 import { getLandingPeek } from '@/lib/data/landing-peek'
 import { INVITE_HOW, INVITE_STATUS_TEXT, type InvitePreview } from '@/lib/invite-share'
 import { LandingLayout } from './landing-layout'
-import { LoginScreen, type LoginInvite } from './login-panel'
+import { LandingQuickLogin, LoginScreen, type LoginInvite } from './login-panel'
 
 /**
  * A65c: the ONE signed-out screen — / (and /login, protected pages, the PWA start_url, all redirected
@@ -31,9 +31,10 @@ export async function SignedOutLanding({ error, invite }: { error?: boolean; inv
     }
   }
   const login = <LoginScreen invite={loginInvite} />
+  const quickLogin = <LandingQuickLogin invite={loginInvite} />
   return (
     <Suspense fallback={<div className="auth-hero">{login}</div>}>
-      <SignedOutLandingBody error={Boolean(error)} login={login} note={note} invited={Boolean(invite)} />
+      <SignedOutLandingBody error={Boolean(error)} login={login} quickLogin={quickLogin} note={note} invited={Boolean(invite)} />
     </Suspense>
   )
 }
@@ -42,15 +43,17 @@ export async function SignedOutLanding({ error, invite }: { error?: boolean; inv
 async function SignedOutLandingBody({
   error,
   login,
+  quickLogin,
   note,
   invited,
 }: {
   error: boolean
   login: ReactNode
+  quickLogin: ReactNode
   note: string | null
   invited: boolean
 }) {
   const peek = error ? [] : await getLandingPeek().catch(() => [])
   if (!peek.length) return <div className="auth-hero">{login}</div>
-  return <LandingLayout peek={peek} note={note} invited={invited} login={login} />
+  return <LandingLayout peek={peek} note={note} invited={invited} login={login} quickLogin={quickLogin} />
 }

@@ -5,6 +5,13 @@ import { toast } from 'sonner'
 import { piiWarning } from '@/lib/pii'
 import { tn, useT } from '@/i18n/client'
 import { uploadPickedImage, type PickedImage } from '@/lib/post-image-client'
+import { isNetworkError } from '@/lib/fetch-json'
+
+/** The toast text for a failed send/upload: a localized line for network failures (never the raw 'Failed to fetch'), else the thrown message. */
+export function failureMessage(e: unknown, fallback: () => string): string {
+  if (isNetworkError(e)) return tn('네트워크 연결을 확인해 주세요.')
+  return e instanceof Error && e.message ? e.message : fallback()
+}
 
 /**
  * A149: the state every composer shares — text (with an optional character cap), busy, the
@@ -49,7 +56,7 @@ export function useComposer({
     try {
       await send(body)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : errorFallback())
+      toast.error(failureMessage(e, errorFallback))
     } finally {
       setBusy(false)
     }
@@ -75,7 +82,7 @@ export function useImageAttach(initial: PickedImage | null = null, onPicked?: (i
       setImage(picked)
       onPicked?.(picked)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : tn('업로드하지 못했어요.'))
+      toast.error(failureMessage(e, () => tn('업로드하지 못했어요.')))
     } finally {
       setUploading(false)
       if (fileRef.current) fileRef.current.value = ''

@@ -3197,7 +3197,10 @@ html:has(.landing) { scroll-snap-type: y proximity; background: #111111; }
 .landing-peek .peek { flex: 1 1 auto; margin-top: 18px; justify-content: center; }
 .landing-mark { width: 100%; max-width: 420px; display: flex; justify-content: flex-start; }
 .landing-mark-logo { height: 22px; width: auto; opacity: .9; }
-.landing-cue { position: sticky; bottom: max(14px, env(safe-area-inset-bottom)); margin-top: 18px; min-height: 40px; padding: 0 16px; display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; border-radius: 9999px; background: rgba(17,17,17,.94); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 6px 20px rgba(0,0,0,.45); font-size: 12.5px; color: rgba(255,255,255,.8); z-index: 1; }
+/* A149: the bottom dock — the sign-in button (so the first screen can sign in) above the cue */
+.landing-dock { position: sticky; bottom: max(14px, env(safe-area-inset-bottom)); margin-top: 18px; width: 100%; max-width: 384px; display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 1; }
+.landing-dock > .auth-hero-btn, .landing-dock > .auth-inapp { width: 100%; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+.landing-cue { min-height: 40px; padding: 0 16px; display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; border-radius: 9999px; background: rgba(17,17,17,.94); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 6px 20px rgba(0,0,0,.45); font-size: 12.5px; color: rgba(255,255,255,.8); }
 .landing-cue svg { animation: landing-cue 1.8s ease-in-out infinite; }
 .landing-cue:hover { color: #fff; }
 @keyframes landing-cue { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
@@ -3230,7 +3233,7 @@ html:has(.landing) { scroll-snap-type: y proximity; background: #111111; }
    Peek: opacity 1 → .4 under a veil (fixed 12px backdrop blur + 55% #111) fading in by p = .7 — about .18 effective
    at p = 1; only opacity animates (no per-frame blur radius).
    Login: each part fades 0 → 1 and rises 24px over .42 of p, starting logo .22 / tagline .30 / invite .36 /
-   button .42 / language .48 (all in by p = .9). Cue fades out by p = .35. Taps go to the login from p = .6. */
+   button .42 / language .48 (all in by p = .9). The dock (sign-in button + cue) fades out by p = .35. Taps go to the login from p = .6. */
 .landing-stage { display: contents; }
 .landing-veil, .xf-snap { display: none; }
 @media (max-width: 1023px) {
@@ -3253,9 +3256,11 @@ html:has(.landing) { scroll-snap-type: y proximity; background: #111111; }
   .landing.xfade .landing-login .auth-invite { --s: .36; }
   .landing.xfade .landing-login .auth-hero-actions { --s: .42; }
   .landing.xfade .landing-login .auth-hero-locale { --s: .48; }
-  .landing.xfade .landing-cue { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; z-index: 3;
+  .landing.xfade .landing-dock { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; width: calc(100% - 48px); z-index: 3;
     opacity: clamp(0, 1 - var(--p) / .35, 1); }
-  .landing.xfade.xf-live .landing-cue { pointer-events: none; visibility: hidden; }
+  .landing.xfade.xf-live .landing-dock { pointer-events: none; visibility: hidden; }
+  /* the dock is fixed here, so keep room for it under the last peek item */
+  .landing.xfade .landing-peek { padding-bottom: 128px; }
   .landing.xfade .xf-snap { display: block; position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; pointer-events: none; }
   .landing.xfade .xf-snap-0 { top: var(--xf-start); }
   .landing.xfade .xf-snap-1 { top: calc(var(--xf-start) + var(--xf-travel)); }
@@ -3733,7 +3738,12 @@ html[data-feedback-on] body * { -webkit-touch-callout: none; }
 .article-read-body .article-md { font-family: var(--font-serif-title), 'Noto Serif KR', Pretendard, serif; font-size: 1.125rem; line-height: 1.9; word-break: keep-all; overflow-wrap: break-word; }
 .article-md-img { max-width: 100%; height: auto; border-radius: 6px; margin: 1rem 0; }
 .article-read-body.is-truncated { max-height: 28rem; overflow: hidden; }
-.article-read-fade { position: absolute; left: 0; right: 0; bottom: 0; padding: 6rem 0 0; background: linear-gradient(to bottom, transparent, var(--n-fff, #fff) 55%); display: flex; justify-content: center; }
+/* A149: the cut-off text itself fades out above the sign-in box (mask, so no light/dark color to match and no
+   sub-pixel sliver of the next line left at the clip edge); the gradient panel below still backs the CTA */
+.article-read-body.is-truncated .article-md { max-height: 28rem; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14rem), transparent calc(100% - 7rem));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 14rem), transparent calc(100% - 7rem)); }
+.article-read-fade { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 6rem 0 0; background: linear-gradient(to bottom, transparent, var(--n-fff, #fff) 55%); display: flex; justify-content: center; }
 .article-read-cta { text-align: center; padding: 1.25rem 1rem 0.5rem; }
 .article-read-cta-title { font-weight: 650; font-size: 1.05rem; margin: 0 0 6px; word-break: keep-all; }
 .article-read-cta-copy { font-size: 14px; color: var(--n-555); margin: 0 0 14px; word-break: keep-all; overflow-wrap: break-word; }

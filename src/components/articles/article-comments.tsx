@@ -9,7 +9,7 @@ import type { ArticleComment } from '@/lib/data/articles'
 import { ARTICLE_COMMENT_MAX } from '@/lib/article-rules'
 import { MentionText } from '@/components/timeline/mention-text'
 import { ComposerTextarea } from '@/components/composer/composer-frame'
-import { useComposer } from '@/components/composer/use-composer'
+import { failureMessage, useComposer } from '@/components/composer/use-composer'
 import { fetchJson } from '@/lib/fetch-json'
 
 export function ArticleComments({
@@ -45,9 +45,13 @@ export function ArticleComments({
 
   async function remove(id: string) {
     if (!confirm(tn('이 댓글을 삭제할까요?'))) return
-    const res = await fetch(`/api/articles/comments/${id}`, { method: 'DELETE' })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) return toast.error(data.error || tn('삭제하지 못했어요.'))
+    let reply
+    try {
+      reply = await fetchJson(`/api/articles/comments/${id}`, { method: 'DELETE' })
+    } catch (e) {
+      return toast.error(failureMessage(e, () => tn('삭제하지 못했어요.')))
+    }
+    if (!reply.ok) return toast.error(reply.data.error || tn('삭제하지 못했어요.'))
     setItems((list) => list.map((c) => (c.id === id ? { ...c, deleted: true, body: null } : c)))
   }
 

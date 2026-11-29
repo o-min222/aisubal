@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Compass, EyeOff } from 'lucide-react'
 import { getT } from '@/i18n/server'
+import { DocumentTitle } from '@/components/document-title'
 
 /** Branded 404 body (QA B-5): same card language as the rest of the app, one way back. */
 /** kind 'post' (A43): a missing, deleted or restricted post all read the same — nothing reveals which. */
@@ -20,6 +21,8 @@ export async function NotFoundCard({ kind }: { kind?: 'post' } = {}) {
   }
   return (
     <section className="card p-8 text-center flex flex-col items-center gap-3" aria-labelledby="nf-title">
+      {/* Next doesn't apply generateMetadata to not-found renders, so the tab title is set from here */}
+      <DocumentTitle title={t('페이지를 찾을 수 없어요 · AI쓰발')} />
       <span className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-n-f3f3f3 text-n-666" aria-hidden>
         <Compass className="w-6 h-6" />
       </span>

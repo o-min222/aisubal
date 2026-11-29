@@ -33,24 +33,6 @@ function LoginContent({ invite }: { invite?: LoginInvite }) {
     if (inApp?.app === 'kakaotalk' && external) window.location.href = external
   }, [inApp, external])
 
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href)
-      toast.success(tx('링크를 복사했어요'))
-    } catch {
-      toast.error(tx('복사하지 못했어요.'))
-    }
-  }
-
-  async function handleGoogleLogin() {
-    // A25: a shared link that sent them here opens after sign-in (/auth/callback reads this)
-    const next = safeNextPath(searchParams.get('next'))
-    if (next) document.cookie = `${AFTER_LOGIN_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=600; samesite=lax; secure`
-    // the middleware already saved an /i/{code} code; saving it again covers a cookie that expired while reading
-    if (invite?.code && invite.usable) await fetch('/api/invites/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: invite.code }) }).catch(() => {})
-    await startGoogleSignIn()
-  }
-
   // the wrapper (.auth-hero, plain or the landing's #login column) comes from LandingLayout
   return (
     <>
@@ -91,33 +73,68 @@ function LoginContent({ invite }: { invite?: LoginInvite }) {
           </div>
         )}
 
-        {inApp ? (
-          // Google blocks sign-in inside app webviews (disallowed_useragent)
-          <div className="auth-inapp" role="status">
-            <p className="auth-inapp-title">{t('{app} 안에서는 Google 로그인이 막혀 있어요.', { app: t(IN_APP_LABEL[inApp.app]) })}</p>
-            {external ? (
-              <>
-                <p className="auth-inapp-hint">{t('외부 브라우저에서 열면 로그인한 뒤 바로 이 글로 이동해요.')}</p>
-                <a href={external} className="auth-hero-btn">{t('외부 브라우저로 열기')}</a>
-              </>
-            ) : (
-              <>
-                <p className="auth-inapp-hint">{t("오른쪽 아래(또는 위) ⋯ 메뉴에서 'Safari로 열기'를 누르거나, 링크를 복사해 Safari에 붙여넣어 주세요.")}</p>
-                <button type="button" onClick={copyLink} className="auth-hero-btn">{t('링크 복사')}</button>
-              </>
-            )}
-          </div>
-        ) : (
-          <button type="button" onClick={handleGoogleLogin} className="auth-hero-btn">
-            <GoogleIcon />
-            {invite ? (invite.usable ? t('Google로 가입하기') : t('Google로 로그인 (웨이트리스트)')) : t('Google로 로그인')}
-          </button>
-        )}
+        <LoginAction invite={invite} />
       </div>
       <div className="auth-hero-locale locale-on-dark">
         <LocaleSwitch />
       </div>
     </>
+  )
+}
+
+/**
+ * The sign-in control: the Google button, or — inside an app webview, where Google blocks sign-in —
+ * the open-in-browser / copy-link button. `compact` (the landing's first-screen dock) leaves out the
+ * explanation lines; the login screen below shows them.
+ */
+function LoginAction({ invite, compact = false }: { invite?: LoginInvite; compact?: boolean }) {
+  const searchParams = useSearchParams()
+  const t = useT()
+  const inApp = useInApp()
+  const external = inApp && typeof window !== 'undefined' ? externalOpenUrl(inApp, window.location.href) : null
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      toast.success(tx('링크를 복사했어요'))
+    } catch {
+      toast.error(tx('복사하지 못했어요.'))
+    }
+  }
+
+  async function handleGoogleLogin() {
+    // A25: a shared link that sent them here opens after sign-in (/auth/callback reads this)
+    const next = safeNextPath(searchParams.get('next'))
+    if (next) document.cookie = `${AFTER_LOGIN_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=600; samesite=lax; secure`
+    // the middleware already saved an /i/{code} code; saving it again covers a cookie that expired while reading
+    if (invite?.code && invite.usable) await fetch('/api/invites/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: invite.code }) }).catch(() => {})
+    await startGoogleSignIn()
+  }
+
+  // Google blocks sign-in inside app webviews (disallowed_useragent)
+  if (inApp) {
+    return (
+      <div className="auth-inapp" role="status">
+        {!compact && <p className="auth-inapp-title">{t('{app} 안에서는 Google 로그인이 막혀 있어요.', { app: t(IN_APP_LABEL[inApp.app]) })}</p>}
+        {external ? (
+          <>
+            {!compact && <p className="auth-inapp-hint">{t('외부 브라우저에서 열면 로그인한 뒤 바로 이 글로 이동해요.')}</p>}
+            <a href={external} className="auth-hero-btn">{t('외부 브라우저로 열기')}</a>
+          </>
+        ) : (
+          <>
+            {!compact && <p className="auth-inapp-hint">{t("오른쪽 아래(또는 위) ⋯ 메뉴에서 'Safari로 열기'를 누르거나, 링크를 복사해 Safari에 붙여넣어 주세요.")}</p>}
+            <button type="button" onClick={copyLink} className="auth-hero-btn">{t('링크 복사')}</button>
+          </>
+        )}
+      </div>
+    )
+  }
+  return (
+    <button type="button" onClick={handleGoogleLogin} className="auth-hero-btn">
+      <GoogleIcon />
+      {invite ? (invite.usable ? t('Google로 가입하기') : t('Google로 로그인 (웨이트리스트)')) : t('Google로 로그인')}
+    </button>
   )
 }
 
@@ -136,6 +153,15 @@ export function LoginScreen({ invite }: { invite?: LoginInvite }) {
   return (
     <Suspense fallback={<div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: '#fff' }}></div>}>
       <LoginContent invite={invite} />
+    </Suspense>
+  )
+}
+
+/** A149: the same sign-in control on the landing's first mobile screen, so it works before the crossfade. */
+export function LandingQuickLogin({ invite }: { invite?: LoginInvite }) {
+  return (
+    <Suspense fallback={null}>
+      <LoginAction invite={invite} compact />
     </Suspense>
   )
 }

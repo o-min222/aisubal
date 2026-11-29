@@ -11,8 +11,9 @@ import type { PeekItem } from '@/lib/landing-peek-rules'
  * takes its place as you scroll (LandingCrossfade; stacked without JS);
  * wide — login on the left (stays put), the peek on the right (scrolls on its own).
  * No peek (empty, or the admin switch is off) → the plain centered login screen.
+ * A149: on mobile the sign-in button (quickLogin) also sits in the bottom dock above the cue, so it works on the first screen.
  */
-export async function LandingLayout({ peek, login, note, invited }: { peek: PeekItem[]; login: ReactNode; note?: string | null; invited?: boolean }) {
+export async function LandingLayout({ peek, login, quickLogin, note, invited }: { peek: PeekItem[]; login: ReactNode; quickLogin?: ReactNode; note?: string | null; invited?: boolean }) {
   if (!peek.length) return <div className="auth-hero">{login}</div>
   const t = await getT()
   return (
@@ -25,10 +26,13 @@ export async function LandingLayout({ peek, login, note, invited }: { peek: Peek
           {note && <span className="landing-note">{note}</span>}
         </div>
         <LandingPeek items={peek} invited={invited} />
-        <a href="#login" className="landing-cue only-narrow">
-          {t('아래로 내려서 로그인')}
-          <ChevronDown className="w-4 h-4" aria-hidden />
-        </a>
+        <div className="landing-dock only-narrow">
+          {quickLogin}
+          <a href="#login" className="landing-cue">
+            {t('아래로 내려서 로그인')}
+            <ChevronDown className="w-4 h-4" aria-hidden />
+          </a>
+        </div>
       </section>
       <section id="login" className="landing-login auth-hero" aria-label={t('로그인')}>
         {login}

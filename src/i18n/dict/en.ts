@@ -384,6 +384,7 @@ const en: Record<string, string> = {
   "내용을 입력해주세요.": "Please write something.",
   "네트워크": "Network",
   "네트워크 보기": "View network",
+  "네트워크 연결을 확인해 주세요.": "Check your network connection.",
   "네트워크 오류": "Network error",
   "네트워크 오류가 발생했습니다.": "A network error occurred.",
   "네트워크를 불러오지 못했어요.": "Couldn't load the network.",
