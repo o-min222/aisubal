@@ -3117,6 +3117,12 @@ a.notif-pop-all:hover { background: var(--n-fafafa); }
 .join-error { font-size: 13px; color: #dc2626; margin: 0; }
 .join-fine { font-size: 12px; color: var(--n-888); text-align: center; margin: 0; }
 .join-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.join-q { display: flex; flex-direction: column; gap: 4px; }
+.join-hint { font-size: 12px; color: var(--n-888); margin: 0; }
+.join-answer { resize: vertical; min-height: 76px; }
+.join-answer[aria-invalid="true"], #join-email[aria-invalid="true"] { border-color: #dc2626; }
+.join-n { font-size: 11px; color: var(--n-999); text-align: right; margin: 0; font-variant-numeric: tabular-nums; }
+.join-n.is-short { color: #b45309; }
 .join-login { align-self: center; font-size: 13px; }
 .join-done { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 8px 0; color: var(--n-111); }
 .join-done svg { color: #16a34a; }
@@ -3132,6 +3138,10 @@ a.notif-pop-all:hover { background: var(--n-fafafa); }
 .wl-email { font-size: 14px; font-weight: 600; color: var(--n-111); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-reason { font-size: 13px; line-height: 1.5; color: var(--n-444); margin: 2px 0 0; word-break: break-word; }
 .wl-meta { font-size: 12px; color: var(--n-888); margin: 2px 0 0; }
+.wl-answers { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 2px; }
+.wl-q { font-size: 12px; font-weight: 600; color: var(--n-666); margin: 0; }
+.wl-a { font-size: 13px; line-height: 1.55; color: var(--n-333); margin: 1px 0 0; white-space: pre-wrap; word-break: break-word; }
+.wl-noanswers { font-size: 12px; color: var(--n-888); margin: 4px 0 0; }
 .wl-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .wl-invite { min-height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; }
 .wl-code { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; padding: 4px 8px; border-radius: 8px; background: var(--n-f3f3f3); color: var(--n-111); }

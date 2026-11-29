@@ -1,15 +1,23 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
-import { JOIN_REASON_MAX, joinEmailError } from '@/lib/join-rules'
+import { JOIN_ANSWER_MAX, JOIN_ANSWER_MIN, joinAnswerError, joinEmailError, type JoinQuestion } from '@/lib/join-rules'
 import { T } from '@/i18n/t'
 import { tx } from '@/i18n/client'
+
+/** A152: the two questions every applicant answers (admins read them on /admin/waitlist). */
+const QUESTIONS: { id: JoinQuestion; label: string; hint: string; placeholder: string }[] = [
+  { id: 'expectation', label: 'AI쓰발에서 기대하는 것', hint: '어떤 사람들과 무엇을 나누고 싶은지', placeholder: '예: 다른 분들이 AI 에이전트를 실제 업무에 어떻게 쓰는지 보고 배우고 싶어요' },
+  { id: 'aiExperience', label: 'AI를 어떻게 써오셨나요', hint: '쓰는 도구와 해 본 일', placeholder: '예: Claude Code로 사이드 프로젝트를 만들고, ChatGPT로 리서치를 정리해요' },
+]
 
 /** A57: the sign-up form and the live '현재 대기자 N명' line (refreshed every 30s). */
 export function JoinForm({ initialWaiting, source }: { initialWaiting: number | null; source: string | null }) {
   const [email, setEmail] = useState('')
-  const [reason, setReason] = useState('')
+  const [answers, setAnswers] = useState<Record<JoinQuestion, string>>({ expectation: '', aiExperience: '' })
+  const [badField, setBadField] = useState<JoinQuestion | 'email' | null>(null)
+  const refs = { expectation: useRef<HTMLTextAreaElement>(null), aiExperience: useRef<HTMLTextAreaElement>(null) }
   const [website, setWebsite] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -29,13 +37,28 @@ export function JoinForm({ initialWaiting, source }: { initialWaiting: number | 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     const bad = joinEmailError(email)
-    if (bad) return setError(tx(bad))
+    if (bad) {
+      setBadField('email')
+      return setError(tx(bad))
+    }
+    for (const q of QUESTIONS) {
+      const m = joinAnswerError(q.id, answers[q.id])
+      if (m) {
+        setBadField(q.id)
+        refs[q.id].current?.focus()
+        return setError(`${tx(q.label)}: ${tx(m)}`)
+      }
+    }
     setBusy(true)
     setError(null)
+    setBadField(null)
     try {
-      const res = await fetch('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, reason: reason.trim() || null, source, website }) })
+      const res = await fetch('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, expectation: answers.expectation.trim(), aiExperience: answers.aiExperience.trim(), source, website }) })
       const d = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(d.error || tx('처리에 실패했어요.'))
+      if (!res.ok) {
+        if (d.field === 'expectation' || d.field === 'aiExperience') setBadField(d.field)
+        throw new Error(d.error || tx('처리에 실패했어요.'))
+      }
       if (typeof d.waiting === 'number') setWaiting(d.waiting)
       setDone(true)
     } catch (err) {
@@ -64,9 +87,35 @@ export function JoinForm({ initialWaiting, source }: { initialWaiting: number | 
     <form className="join-form" onSubmit={submit} noValidate>
       {count}
       <label className="join-label" htmlFor="join-email"><T>이메일</T></label>
-      <input id="join-email" type="email" inputMode="email" autoComplete="email" className="input w-full" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" maxLength={254} required />
-      <label className="join-label" htmlFor="join-reason"><T>왜 들어오고 싶은지 한 줄 (선택)</T></label>
-      <textarea id="join-reason" className="input w-full" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={JOIN_REASON_MAX} placeholder={tx('예: Claude Code로 사이드 프로젝트를 만들고 있어요')} />
+      <input id="join-email" type="email" inputMode="email" autoComplete="email" className="input w-full" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" maxLength={254} required aria-invalid={badField === 'email' || undefined} />
+      {QUESTIONS.map((q) => {
+        const n = answers[q.id].trim().length
+        return (
+          <div key={q.id} className="join-q">
+            <label className="join-label" htmlFor={`join-${q.id}`}><T>{q.label}</T></label>
+            <p className="join-hint" id={`join-${q.id}-hint`}><T>{q.hint}</T> · {tx('{min}–{max}자', { min: JOIN_ANSWER_MIN, max: JOIN_ANSWER_MAX })}</p>
+            <textarea
+              id={`join-${q.id}`}
+              ref={refs[q.id]}
+              className="input w-full join-answer"
+              rows={3}
+              value={answers[q.id]}
+              onChange={(e) => {
+                const v = e.target.value
+                setAnswers((a) => ({ ...a, [q.id]: v }))
+                if (badField === q.id) setBadField(null)
+              }}
+              maxLength={JOIN_ANSWER_MAX}
+              placeholder={tx(q.placeholder)}
+              required
+              aria-required="true"
+              aria-invalid={badField === q.id || undefined}
+              aria-describedby={`join-${q.id}-hint join-${q.id}-n`}
+            />
+            <p className={`join-n${n > 0 && n < JOIN_ANSWER_MIN ? ' is-short' : ''}`} id={`join-${q.id}-n`} aria-live="off">{n}/{JOIN_ANSWER_MAX}</p>
+          </div>
+        )
+      })}
       <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} className="join-hp" tabIndex={-1} autoComplete="off" aria-hidden />
       {error && <p className="join-error" role="alert">{error}</p>}
       <button type="submit" disabled={busy || !email.trim()} className="btn btn-primary teaser-cta-btn">{busy ? <T>보내는 중…</T> : <T>대기 명단에 이름 올리기</T>}</button>

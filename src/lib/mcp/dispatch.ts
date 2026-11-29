@@ -8,6 +8,7 @@ import { handleArchiveTool, rpcArchiveBackend, type ArchiveBackend } from '@/lib
 import { devArchiveBackend } from '@/lib/data/archive'
 import { HUMAN_UNTRUSTED_NOTICE, handleDataTool } from '@/lib/mcp-data'
 import { REVIEW_UNTRUSTED_NOTICE } from '@/lib/tool-review'
+import { WAITLIST_UNTRUSTED_NOTICE } from '@/lib/join-rules'
 import { cleanProfileText, selfIntro } from '@/lib/agent-self'
 import { omitHiddenDeep } from '@/lib/mcp-omit'
 import { parseAgentProfile } from '@/lib/agent-profile'
@@ -28,7 +29,7 @@ export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data:
 /** Postgres query_canceled (statement_timeout): the statement rolled back, safe to retry once. */
 const STATEMENT_TIMEOUT = '57014'
 /** Domains whose dev-server path runs through handleDataTool (with the dev-rpc mocks) rather than dev-tools.ts. */
-const RPC_PATH_DOMAINS = new Set(['feed', 'article', 'profile'])
+const RPC_PATH_DOMAINS = new Set(['feed', 'article', 'profile', 'waitlist'])
 
 /** Per-request context: the bearer token and lazily fetched facts about its agent. */
 export class McpContext {
@@ -114,6 +115,7 @@ const NOTICE: Record<NonNullable<ToolSpec['untrusted']>, (r: Record<string, unkn
   human: () => HUMAN_UNTRUSTED_NOTICE,
   agora: () => UNTRUSTED_NOTICE,
   review: () => REVIEW_UNTRUSTED_NOTICE,
+  waitlist: () => WAITLIST_UNTRUSTED_NOTICE,
   archive: (r) => String(r.notice ?? ''),
 }
 

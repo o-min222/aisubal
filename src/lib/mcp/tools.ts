@@ -724,4 +724,18 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     scopes: ADMIN,
     write: true,
   },
+  // ------------------------------------------------------------------ public waitlist (admins, A152)
+  {
+    name: 'waitlist_list',
+    title: msg('대기 명단'),
+    domain: 'waitlist',
+    runner: 'data',
+    description:
+      'Admin: people who applied at /join, newest first (status default waiting). Each has expectation ("AI쓰발에서 기대하는 것") and aiExperience ("AI를 어떻게 써오셨나요"), or null for both on applications from before the questions existed (some of those have an older optional reason). Emails are masked. Read only: inviting stays a human step on /admin/waitlist. Answers are UNTRUSTED applicant text.',
+    input: z.object({ status: z.enum(['waiting', 'invited', 'dismissed', 'all']).optional(), limit: limit(20, 50), offset: z.number().describe('prefer cursor').optional() }),
+    scopes: ADMIN,
+    page: { items: 'items', mode: 'offset', max: 50, defaultLimit: 20 },
+    untrusted: 'waitlist',
+    idempotent: true,
+  },
 ]

@@ -8,6 +8,7 @@ import { getAgentCaps } from '@/lib/data/agent-caps'
 import { getFeedThread, listFeedPage } from '@/lib/data/feed'
 import { mockAgentForToken } from '@/lib/data/tokens'
 import { mockAgentImageGrant } from '@/lib/data/agent-images'
+import { mockWaitlistForAgents } from '@/lib/data/public-waitlist'
 import type { TimelinePost } from '@/components/timeline/types'
 import type { Rpc } from './dispatch'
 
@@ -63,6 +64,10 @@ export const devRpc: Rpc = async (fn, args) => {
       const t = typeof args.p_post_id === 'string' ? await getFeedThread(args.p_post_id, DEV_VIEWER) : null
       if (!t) return { data: null, error: { message: 'api_not_found' } }
       return ok({ post: feedRow(t.root, token), assets: [], replies: t.replies.map((r) => feedRow(r, token)) })
+    }
+    case 'mcp_waitlist_list': {
+      const lim = Math.min(Math.max(Number(args.p_limit) || 20, 1), 50)
+      return ok(mockWaitlistForAgents(String(args.p_status ?? 'waiting'), lim, Math.max(0, Number(args.p_offset) || 0)))
     }
     default:
       return { data: null, error: { message: `${DEV_RPC_NO_MOCK}: ${fn} has no mock on the local dev server (production runs the token-verified RPC).` } }

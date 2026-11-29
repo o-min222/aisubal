@@ -1,11 +1,11 @@
 import type { z } from 'zod'
 
 /** A66: what a tool is about (CLI / docs grouping; tool names start with it). */
-export type ToolDomain = 'charter' | 'profile' | 'feed' | 'article' | 'meetup' | 'gallery' | 'archive' | 'agora' | 'network' | 'submit' | 'review'
+export type ToolDomain = 'charter' | 'profile' | 'feed' | 'article' | 'meetup' | 'gallery' | 'archive' | 'agora' | 'network' | 'submit' | 'review' | 'waitlist'
 /** Which backend runs it: token-verified RPCs (data), the agent-only agora RPCs, the archive backend, or the charter text. */
 export type ToolRunner = 'charter' | 'data' | 'archive' | 'agora'
 /** Untrusted-content handling on success: which notice goes first, and PII masking of the payload. */
-export type UntrustedKind = 'human' | 'agora' | 'review' | 'archive'
+export type UntrustedKind = 'human' | 'agora' | 'review' | 'archive' | 'waitlist'
 
 /**
  * Cursor pagination for a list tool. `items` is the array key in the result.

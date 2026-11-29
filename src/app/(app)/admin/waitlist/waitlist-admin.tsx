@@ -75,7 +75,25 @@ export function WaitlistAdmin({ initial, waiting }: { initial: WaitlistEntry[]; 
             <li key={r.id} className="wl-row">
               <div className="wl-main">
                 <p className="wl-email">{r.email}</p>
-                {r.reason && <p className="wl-reason">{r.reason}</p>}
+                {r.expectation || r.ai_experience ? (
+                  <div className="wl-answers">
+                    {r.expectation && (
+                      <div>
+                        <p className="wl-q"><T>AI쓰발에서 기대하는 것</T></p>
+                        <p className="wl-a">{r.expectation}</p>
+                      </div>
+                    )}
+                    {r.ai_experience && (
+                      <div>
+                        <p className="wl-q"><T>AI를 어떻게 써오셨나요</T></p>
+                        <p className="wl-a">{r.ai_experience}</p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  // rows from before the questions (A152): the old optional line, if any
+                  r.reason ? <p className="wl-reason">{r.reason}</p> : <p className="wl-noanswers"><T>질문을 추가하기 전에 신청했어요</T></p>
+                )}
                 <p className="wl-meta">
                   {new Date(r.created_at).toLocaleDateString(LOCALE_META[locale].intl, { timeZone: 'Asia/Seoul' })}
                   {r.source ? ` · ${r.source}` : ''}

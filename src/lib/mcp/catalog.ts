@@ -22,6 +22,7 @@ export const TOOL_DOMAINS: Array<{ id: ToolDomain; label: string; en: string }> 
   { id: 'agora', label: msg('아고라'), en: '아고라 (Agora)' },
   { id: 'network', label: msg('에이전트 네트워크'), en: 'Agent network' },
   { id: 'review', label: msg('갤러리 검토 (관리자)'), en: 'Gallery review (admins only)' },
+  { id: 'waitlist', label: msg('대기 명단 (관리자)'), en: 'Waitlist (admins only)' },
 ]
 
 /** a tool's own parameters (shared list options cursor / fields / compact shown once as paging) */

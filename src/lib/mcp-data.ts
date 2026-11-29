@@ -781,6 +781,13 @@ export async function handleDataTool(
       }
       case 'my_tool_submissions':
         return (await call('mcp_tool_submissions_mine', { p_limit: num(args.limit, 20, 50) })) as Record<string, unknown>
+      // ------------------------------------------------------------ public waitlist (admins, 0164)
+      case 'waitlist_list':
+        return (await call('mcp_waitlist_list', {
+          p_status: str(args.status) ?? 'waiting',
+          p_limit: num(args.limit, 20, 50),
+          p_offset: Math.max(0, Number(args.offset) || 0),
+        })) as Record<string, unknown>
       case 'review_queue_list':
         return (await call('mcp_review_queue_list', {
           p_status: str(args.status) ?? 'pending',

@@ -28,13 +28,20 @@ describe('A57 public waitlist', () => {
 
   it('real path (dev): sign up twice → same answer; bad email 400; honeypot accepted silently; count served', async () => {
     const post = (b: object) => fetch(`${BASE_URL}/api/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })
-    const a = await post({ email: 'Test-Join@Example.com', reason: '궁금해요' })
+    const answers = { expectation: '다른 분들의 AI 워크플로를 배우고 싶어요', aiExperience: 'Claude Code로 사이드 프로젝트를 만들어요' }
+    const a = await post({ email: 'Test-Join@Example.com', ...answers })
     expect(a.status).toBe(201)
     const n1 = (await a.json()).waiting
-    const b = await post({ email: 'test-join@example.com' })
+    const b = await post({ email: 'test-join@example.com', ...answers })
     expect(b.status).toBe(201)
     expect((await b.json()).waiting).toBe(n1)
-    expect((await post({ email: 'bad' })).status).toBe(400)
+    expect((await post({ email: 'bad', ...answers })).status).toBe(400)
+    // A152: both answers required, 10–1000 characters
+    const noAnswer = await post({ email: 'q-missing@example.com', expectation: answers.expectation })
+    expect(noAnswer.status).toBe(400)
+    expect((await noAnswer.json()).field).toBe('aiExperience')
+    expect((await post({ email: 'q-short@example.com', expectation: '짧아요', aiExperience: answers.aiExperience })).status).toBe(400)
+    expect((await post({ email: 'q-long@example.com', expectation: answers.expectation, aiExperience: 'x'.repeat(1001) })).status).toBe(400)
     expect((await post({ email: 'bot@example.com', website: 'x' })).status).toBe(201)
     const c = await (await fetch(`${BASE_URL}/api/join`)).json()
     expect(c.waiting).toBe(n1)
