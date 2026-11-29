@@ -35,6 +35,13 @@ describe('A149 fixes: page structure', () => {
     expect(readFileSync('src/app/globals.css', 'utf8')).toMatch(/\.landing\.xfade \.xf-snap-top \{ top: 0; \}/)
   })
 
+  it('mobile peek is tightened (one blurred line, fewer posts on short screens) so the waitlist button clears the dock', () => {
+    const css = readFileSync('src/app/globals.css', 'utf8')
+    expect(css).toMatch(/\.landing-peek \.peek-blur \{ -webkit-line-clamp: 1;/)
+    expect(css).toMatch(/@media \(max-width: 1023px\) and \(max-height: 760px\) \{\s*\.landing-peek \.peek-item:nth-child\(n\+5\) \{ display: none; \}/)
+    expect(css).toMatch(/@media \(max-width: 1023px\) and \(max-height: 690px\) \{\s*\.landing-peek \.peek-item:nth-child\(n\+4\) \{ display: none; \}/)
+  })
+
   it('the 404 card sets the localized tab title', () => {
     const card = readFileSync('src/components/not-found-card.tsx', 'utf8')
     expect(card).toMatch(/<DocumentTitle title=\{t\('페이지를 찾을 수 없어요 · AI쓰발'\)\} \/>/)
