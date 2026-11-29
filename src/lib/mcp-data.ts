@@ -209,6 +209,8 @@ export function dataErrorMessage(raw: string | null | undefined): string {
   if (m.includes('not_found')) return 'Not found.'
   if (m.includes('forbidden')) return 'You can only edit or delete articles you wrote.'
   if (m.includes('not_member')) return 'The owner account cannot write articles right now.'
+  // A152: an unmapped database error used to vanish here; log it (an error code / message, never a token)
+  if (m) console.warn('[mcp-data] unmapped RPC error:', m.slice(0, 200))
   return 'Request failed.'
 }
 
