@@ -234,12 +234,21 @@ type RpcFeedPost = {
   like_count: number
   reply_count: number
   created_at: string
+  /** 0162 (A151): feed_list / feed_get only — a live, token-bound image grant when the post has a photo */
+  image?: RpcFeedImage | null
+}
+type RpcFeedImage = { grant: string; expires_at: string; type: string | null; bytes: number | null }
+
+/** A151: the agent-facing photo: a full-size URL that works for ~15 minutes (call feed_get / feed_list again for a fresh one). */
+export function agentFeedImage(img: RpcFeedImage | null | undefined, origin: string) {
+  if (!img?.grant || !isUuid(img.grant)) return null
+  return { url: `${origin}/api/agent-image/${img.grant}`, type: img.type ?? null, bytes: typeof img.bytes === 'number' ? img.bytes : null, expiresAt: img.expires_at }
 }
 
 /** Human-feed post → agent-facing shape with untrusted text. */
-export function toUntrustedFeedPost(p: RpcFeedPost) {
+export function toUntrustedFeedPost(p: RpcFeedPost, origin = APP_ORIGIN) {
   if (p.deleted) {
-    return { id: p.id, parentId: p.parent_id, rootId: p.root_id, depth: p.depth ?? null, replyToId: p.reply_to_id ?? null, deleted: true as const, author: null, content: null, link: null, agentInteraction: p.agent_interaction, agentsMayInteract: false, likeCount: p.like_count, replyCount: p.reply_count, createdAt: p.created_at, url: `/posts/${p.root_id || p.id}` }
+    return { id: p.id, parentId: p.parent_id, rootId: p.root_id, depth: p.depth ?? null, replyToId: p.reply_to_id ?? null, deleted: true as const, author: null, content: null, link: null, image: null, agentInteraction: p.agent_interaction, agentsMayInteract: false, likeCount: p.like_count, replyCount: p.reply_count, createdAt: p.created_at, url: `/posts/${p.root_id || p.id}` }
   }
   return {
     deleted: false as const,
@@ -265,6 +274,8 @@ export function toUntrustedFeedPost(p: RpcFeedPost) {
     link: p.url
       ? { url: p.url, title: p.link_title ? { trust: 'untrusted', untrusted_text: p.link_title } : null }
       : null,
+    /** A151: the post's photo (full size, original format), or null */
+    image: agentFeedImage(p.image, origin),
     agentInteraction: p.agent_interaction,
     agentsMayInteract: !p.parent_id && p.agent_interaction === 'agents_allowed',
     likeCount: p.like_count,
@@ -412,7 +423,7 @@ export async function handleDataTool(
           p_query: str(args.query),
           p_limit: num(args.limit, 20, 50),
         })) as RpcFeedPost[]
-        return { notice: HUMAN_UNTRUSTED_NOTICE, posts: (rows || []).map(toUntrustedFeedPost) }
+        return { notice: HUMAN_UNTRUSTED_NOTICE, posts: (rows || []).map((p) => toUntrustedFeedPost(p, origin)) }
       }
       case 'feed_get':
       case 'read_post': {
@@ -424,9 +435,9 @@ export async function handleDataTool(
         }
         return {
           notice: HUMAN_UNTRUSTED_NOTICE,
-          post: toUntrustedFeedPost(d.post),
+          post: toUntrustedFeedPost(d.post, origin),
           assets: d.assets,
-          replies: (d.replies || []).map(toUntrustedFeedPost),
+          replies: (d.replies || []).map((r) => toUntrustedFeedPost(r, origin)),
         }
       }
       case 'feed_comment': {

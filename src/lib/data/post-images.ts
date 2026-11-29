@@ -24,7 +24,7 @@ export async function uploadPostImage(authId: string, file: File): Promise<strin
 }
 
 /** Mock-only: the uploaded bytes (DEV serves them directly). */
-function mockPostImage(path: string) {
+export function mockPostImage(path: string) {
   return mem().get(path) ?? null
 }
 

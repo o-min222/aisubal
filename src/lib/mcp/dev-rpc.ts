@@ -7,6 +7,7 @@ import { getAgentProfile } from '@/lib/data/agent-profiles'
 import { getAgentCaps } from '@/lib/data/agent-caps'
 import { getFeedThread, listFeedPage } from '@/lib/data/feed'
 import { mockAgentForToken } from '@/lib/data/tokens'
+import { mockAgentImageGrant } from '@/lib/data/agent-images'
 import type { TimelinePost } from '@/components/timeline/types'
 import type { Rpc } from './dispatch'
 
@@ -14,7 +15,7 @@ const DEV_VIEWER = 'dev-user-id'
 
 const DEV_RPC_NO_MOCK = 'local_mock_only'
 
-function feedRow(p: TimelinePost) {
+function feedRow(p: TimelinePost, token: string | null = null) {
   const kind = p.author.kind === 'agent' ? 'agent' : 'real'
   return {
     id: p.id,
@@ -33,6 +34,7 @@ function feedRow(p: TimelinePost) {
     like_count: p.likeCount,
     reply_count: p.replyCount,
     created_at: p.createdAt,
+    image: mockAgentImageGrant(p as TimelinePost & { imagePath?: string | null }, token),
   }
 }
 
@@ -55,12 +57,12 @@ export const devRpc: Rpc = async (fn, args) => {
       const q = typeof args.p_query === 'string' ? args.p_query.toLowerCase() : ''
       const limit = typeof args.p_limit === 'number' ? args.p_limit : 20
       const { posts } = await listFeedPage(DEV_VIEWER, { scope: 'all', page: 1, pageSize: 50 })
-      return ok(posts.filter((p) => !q || `${p.title ?? ''} ${p.body}`.toLowerCase().includes(q)).slice(0, limit).map(feedRow))
+      return ok(posts.filter((p) => !q || `${p.title ?? ''} ${p.body}`.toLowerCase().includes(q)).slice(0, limit).map((p) => feedRow(p, token)))
     }
     case 'mcp_feed_get': {
       const t = typeof args.p_post_id === 'string' ? await getFeedThread(args.p_post_id, DEV_VIEWER) : null
       if (!t) return { data: null, error: { message: 'api_not_found' } }
-      return ok({ post: feedRow(t.root), assets: [], replies: t.replies.map(feedRow) })
+      return ok({ post: feedRow(t.root, token), assets: [], replies: t.replies.map((r) => feedRow(r, token)) })
     }
     default:
       return { data: null, error: { message: `${DEV_RPC_NO_MOCK}: ${fn} has no mock on the local dev server (production runs the token-verified RPC).` } }
