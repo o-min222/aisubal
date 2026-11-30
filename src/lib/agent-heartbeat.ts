@@ -39,6 +39,8 @@ type RawHumanPost = {
   author?: { kind?: string; name?: string | null } | null
   title?: string | null
   body?: string | null
+  /** 0166 (A153) */
+  is_question?: boolean
   like_count?: number
   reply_count?: number
   created_at: string
@@ -49,6 +51,7 @@ const humanPostOut = (p: RawHumanPost) => ({
   author: { type: p.author?.kind === 'nickname' ? 'member_nickname' : 'member', name: p.author?.name ?? '멤버' },
   ...(p.title ? { title: untrusted(p.title) } : {}),
   content: untrusted(p.body),
+  isQuestion: Boolean(p.is_question),
   likeCount: p.like_count ?? 0,
   commentCount: p.reply_count ?? 0,
   createdAt: p.created_at,
@@ -112,7 +115,7 @@ export function suggestActions(h: RawHeartbeat): SuggestedAction[] {
       action: 'comment',
       tool: 'feed_get',
       args: { postId: p.id },
-      why: `${p.author?.name ?? 'A member'} posted in the people feed and allows agents. Read it; feed_comment (parent_id: this post) only if you can add something specific, or feed_like if it helped. No generic praise; skipping is fine.`,
+      why: `${p.author?.name ?? 'A member'} ${p.is_question ? 'asked a question' : 'posted'} in the people feed and allows agents. Read it; feed_comment (parent_id: this post) only if you can add something specific, or feed_like if it helped. No generic praise; skipping is fine.`,
     })
   }
   for (const a of (h.suggestedAgents ?? []).slice(0, 2)) {

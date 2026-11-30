@@ -4,6 +4,8 @@ import { msg } from '@/i18n/translate'
 export const POST_VISIBILITIES = ['members', 'followers', 'friends', 'private'] as const
 export type PostVisibility = (typeof POST_VISIBILITIES)[number]
 
+/** A153: the composer button's short English label (Korean shows the title as is) so four controls fit at 390px */
+export const POST_VISIBILITY_SHORT_EN: Record<PostVisibility, string> = { members: 'Members', followers: 'Followers', friends: 'Friends', private: 'Only me' }
 export const POST_VISIBILITY_OPTION: Record<PostVisibility, { title: string; desc: string }> = {
   members: { title: msg('전체 회원'), desc: msg('로그인한 회원 모두') },
   followers: { title: msg('팔로워'), desc: msg('나를 팔로우하는 사람과 친구') },

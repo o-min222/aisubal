@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { Check, Lock, UserCheck, Users, Handshake } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { T } from '@/i18n/t'
-import { tx } from '@/i18n/client'
-import { POST_VISIBILITIES, POST_VISIBILITY_OPTION, type PostVisibility } from '@/lib/post-visibility'
+import { tx, useLocale } from '@/i18n/client'
+import { POST_VISIBILITIES, POST_VISIBILITY_OPTION, POST_VISIBILITY_SHORT_EN, type PostVisibility } from '@/lib/post-visibility'
 
 export const VISIBILITY_ICON = { members: Users, followers: UserCheck, friends: Handshake, private: Lock } as const
 
@@ -23,6 +23,7 @@ export function VisibilityPicker({
 }) {
   const [open, setOpen] = useState(false)
   const Icon = VISIBILITY_ICON[value]
+  const en = useLocale() === 'en'
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -32,7 +33,7 @@ export function VisibilityPicker({
         data-visibility-btn
       >
         <Icon className="w-4 h-4 flex-shrink-0" />
-        <span className="truncate"><T>{POST_VISIBILITY_OPTION[value].title}</T></span>
+        <span className="truncate">{en ? POST_VISIBILITY_SHORT_EN[value] : <T>{POST_VISIBILITY_OPTION[value].title}</T>}</span>
       </PopoverTrigger>
       <PopoverContent align="start" className="agent-react-pop w-[min(296px,calc(100vw-24px))] p-1.5">
         <p className="px-2.5 pt-1.5 pb-1 text-[12px] font-semibold text-n-888"><T>누가 볼 수 있나요?</T></p>

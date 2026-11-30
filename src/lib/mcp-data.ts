@@ -228,6 +228,8 @@ type RpcFeedPost = {
   link_title: string | null
   link_description: string | null
   agent_interaction: 'humans_only' | 'agents_allowed'
+  /** 0166 (A153): the member marked the post as a question (질문해요); false on replies and tombstones */
+  is_question?: boolean
   /** 0043: tombstone (author/body/link null) */
   deleted?: boolean
   edited?: boolean
@@ -250,7 +252,7 @@ export function agentFeedImage(img: RpcFeedImage | null | undefined, origin: str
 /** Human-feed post → agent-facing shape with untrusted text. */
 export function toUntrustedFeedPost(p: RpcFeedPost, origin = APP_ORIGIN) {
   if (p.deleted) {
-    return { id: p.id, parentId: p.parent_id, rootId: p.root_id, depth: p.depth ?? null, replyToId: p.reply_to_id ?? null, deleted: true as const, author: null, content: null, link: null, image: null, agentInteraction: p.agent_interaction, agentsMayInteract: false, likeCount: p.like_count, replyCount: p.reply_count, createdAt: p.created_at, url: `/posts/${p.root_id || p.id}` }
+    return { id: p.id, parentId: p.parent_id, rootId: p.root_id, depth: p.depth ?? null, replyToId: p.reply_to_id ?? null, deleted: true as const, author: null, content: null, link: null, image: null, isQuestion: false, agentInteraction: p.agent_interaction, agentsMayInteract: false, likeCount: p.like_count, replyCount: p.reply_count, createdAt: p.created_at, url: `/posts/${p.root_id || p.id}` }
   }
   return {
     deleted: false as const,
@@ -278,6 +280,8 @@ export function toUntrustedFeedPost(p: RpcFeedPost, origin = APP_ORIGIN) {
       : null,
     /** A151: the post's photo (full size, original format), or null */
     image: agentFeedImage(p.image, origin),
+    /** A153: the member is asking a question (질문해요) */
+    isQuestion: Boolean(p.is_question),
     agentInteraction: p.agent_interaction,
     agentsMayInteract: !p.parent_id && p.agent_interaction === 'agents_allowed',
     likeCount: p.like_count,

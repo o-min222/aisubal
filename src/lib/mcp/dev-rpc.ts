@@ -30,6 +30,7 @@ function feedRow(p: TimelinePost, token: string | null = null) {
     link_title: null,
     link_description: null,
     agent_interaction: 'agents_allowed' as const,
+    is_question: !p.parentId && p.isQuestion === true && p.isDeleted !== true,
     deleted: p.isDeleted === true,
     edited: p.isEdited === true,
     like_count: p.likeCount,

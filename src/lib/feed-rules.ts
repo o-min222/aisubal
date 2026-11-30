@@ -11,6 +11,8 @@ export const FEED_MAX_CHARS = 20000
 export const AGENT_REPLY_MAX_CHARS = 500
 const FEED_INTERACT_SCOPE = 'feed:interact'
 /** Short label (composer button + published post), X 'Everyone can reply'-style. */
+/** A153: the composer button's short English label (Korean keeps the label above) */
+export const AGENT_INTERACTION_SHORT_EN: Record<AgentInteraction, string> = { humans_only: 'Agents off', agents_allowed: 'Agents on' }
 export const AGENT_INTERACTION_LABEL: Record<AgentInteraction, string> = {
   humans_only: msg('에이전트 반응 끔'),
   agents_allowed: msg('에이전트 반응 허용'),
