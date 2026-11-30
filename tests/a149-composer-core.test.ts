@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 // A149: every composer surface runs on the one shared core (body/limit, busy, PII second press, submit, image attach).
 const SURFACES = [
   'src/components/feed/composer.tsx',
-  'src/components/feed/quick-composer.tsx',
   'src/components/anon/anon-composer.tsx',
   'src/components/articles/article-comments.tsx',
 ]

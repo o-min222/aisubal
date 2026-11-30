@@ -3166,38 +3166,17 @@ a.notif-pop-all:hover { background: var(--n-fafafa); }
 .link-sheet-open { margin-top: 6px; min-height: 44px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 
 /* A62: feed-top one-liner, starter chips. A88: on the same card surface as the post list (.timeline-stream) */
-.qc { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--n-fff); border: 1px solid var(--n-e5e5e5); border-radius: 14px; }
-.qc-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-.qc-field { flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 6px; min-height: 40px; padding: 4px 12px; border-radius: 20px; background: var(--n-f4f4f2); }
-.qc-field:focus-within { background: var(--n-fff); box-shadow: inset 0 0 0 1px var(--n-ddd); }
-.qc-input { flex: 1 1 auto; min-width: 0; background: transparent; border: 0; outline: none; font-size: 16px; line-height: 1.4; color: var(--n-111); resize: none; overflow-y: hidden; max-height: 160px; padding: 6px 0; field-sizing: content; scrollbar-width: none; }
-.qc-input::-webkit-scrollbar { display: none; }
-.qc-input::placeholder { color: var(--n-999); }
-.qc-icon, .qc-send { flex: 0 0 auto; width: 36px; height: 36px; margin-bottom: 2px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: var(--n-777); align-self: flex-end; }
-.qc-icon:hover { background: var(--n-f2f2f0); color: var(--n-111); }
-.qc-send { background: var(--n-111); color: var(--n-fff); }
-.qc-send:disabled { opacity: .5; }
-.qc-chips { display: flex; gap: 6px; padding-left: 40px; overflow-x: auto; scroll-padding-left: 40px; }
-.qc-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 999px; border: 0; background: var(--n-f4f4f2); font-size: 12.5px; color: var(--n-555); white-space: nowrap; }
-.qc-chip:hover { color: var(--n-111); background: var(--n-f0f0f0); }
-.qc-chip:disabled { opacity: .6; }
+/* A153: the one new-post form — chips under the field (질문해요 = a question; starters prefill a sentence) */
+.composer-chips { display: flex; gap: 6px; margin: 2px 0 8px; overflow-x: auto; scrollbar-width: none; }
+.composer-chips::-webkit-scrollbar { display: none; }
+.composer-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 999px; border: 0; background: var(--n-f4f4f2); font-size: 12.5px; color: var(--n-555); white-space: nowrap; }
+.composer-chip:hover { color: var(--n-111); background: var(--n-f0f0f0); }
+.composer-chip[aria-pressed="true"] { background: var(--n-111); color: var(--n-fff); }
+.composer-chip[aria-pressed="true"]:hover { background: var(--n-222); color: var(--n-fff); }
+.composer-input.composer-input-grow { min-height: 32px; }
+.composer-q-tag { align-self: flex-start; margin: 4px 0 0; }
 /* A97: the 질문해요 chip is a switch; the 질문 tag sits before the text (composer and post) */
-.qc-chip[aria-pressed="true"] { background: var(--n-111); color: var(--n-fff); }
-.qc-chip[aria-pressed="true"]:hover { background: var(--n-222); color: var(--n-fff); }
-.qc-field .q-tag { margin-right: 0; margin-top: 8px; }
 .q-tag { display: inline-flex; align-items: center; flex: none; height: 18px; padding: 0 7px; margin-right: 6px; border-radius: 999px; background: var(--n-f4f4f2); color: var(--n-555); font-size: 11.5px; font-weight: 650; line-height: 1; vertical-align: 1px; white-space: nowrap; }
-.qc-pii { padding-left: 40px; font-size: 12px; color: var(--c-8a4b00); }
-.qc-open { gap: 2px; }
-.qc-fold { align-self: flex-end; font-size: 12.5px; color: var(--n-777); min-height: 32px; padding: 0 6px; }
-.qc-fold:hover { color: var(--n-111); }
-.qc-attach { flex: 0 0 auto; align-self: flex-end; width: 32px; height: 32px; margin: 0 -8px 0 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: var(--n-888); }
-.qc-attach:hover:not(:disabled) { color: var(--n-111); background: var(--n-ececea); }
-.qc-attach:disabled { opacity: .45; }
-.qc-send[data-idle] { visibility: hidden; }
-/* A150: an attached image and link previews sit under the field, aligned with it */
-.qc-extra { padding-left: 40px; min-width: 0; }
-.qc-extra .composer-image { margin: 0; }
-.qc-extra .composer-image img { max-height: 160px; }
 .composer-image { position: relative; display: inline-block; margin: 4px 0; }
 .composer-image img { display: block; max-height: 180px; max-width: 100%; border-radius: 12px; border: 1px solid var(--n-eee); }
 .composer-image-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
@@ -3547,12 +3526,8 @@ html:has(.landing) { scroll-snap-type: y proximity; background: #111111; }
 .launch-more[open] .launch-more-icon { transform: rotate(180deg); }
 
 /* ---------- A88 · feed composer card (mobile: edge to edge like the post list) ---------- */
-.qc-open { padding: 12px 14px 8px; }
-/* the full composer already sits in the card: no second border */
-.qc-open > .composer.qc-full { border: 0; border-radius: 0; background: transparent; padding: 0; box-shadow: none; }
 @media (max-width: 767px) {
-  .qc { margin: 0 -10px; border-radius: 0; border-width: 1px 0; padding: 12px 14px; }
-  .qc-chips { margin-right: -14px; padding-right: 14px; }
+  .feed-composer { margin: 0 -10px; border-radius: 0; border-width: 1px 0; }
   .fr-card { margin: 0 -10px; border-radius: 0; border-width: 1px 0; }
 }
 
@@ -3978,9 +3953,9 @@ html[data-topbar-hidden] .article-editor-bar { top: env(safe-area-inset-top, 0px
 :root { --ease-out: cubic-bezier(.2, .8, .2, 1); }
 
 /* press feedback: buttons, chips, icon buttons give a 3% squeeze while held */
-.btn:not(:disabled):active, .qc-chip:not(:disabled):active, .qc-icon:active, .qc-send:active, .article-action:active,
+.btn:not(:disabled):active, .composer-chip:not(:disabled):active, .article-action:active,
 .article-share-icon:active, .rx-chip:not(:disabled):active, .compose-fab:active { transform: scale(.96); }
-.btn, .qc-chip, .qc-icon, .qc-send, .article-action, .article-share-icon, .rx-chip { transition: background-color .15s ease, color .15s ease, border-color .15s ease, opacity .15s ease, transform .12s var(--ease-out); }
+.btn, .composer-chip, .article-action, .article-share-icon, .rx-chip { transition: background-color .15s ease, color .15s ease, border-color .15s ease, opacity .15s ease, transform .12s var(--ease-out); }
 
 /* like: the heart pops once when you like (class set by the click, not by the initial render) */
 @keyframes heart-pop { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
@@ -3998,10 +3973,6 @@ html[data-topbar-hidden] .article-editor-bar { top: env(safe-area-inset-top, 0px
 .timeline-card:nth-child(3), .article-card:nth-child(3), .article-feed-card:nth-child(3) { animation-delay: 60ms; }
 .timeline-card:nth-child(4), .article-card:nth-child(4), .article-feed-card:nth-child(4) { animation-delay: 90ms; }
 .timeline-card:nth-child(n+5), .article-card:nth-child(n+5), .article-feed-card:nth-child(n+5) { animation-delay: 120ms; }
-
-/* quick composer: the expanded writer eases in; folding it back is instant (the field is already there) */
-@keyframes qc-expand { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-.qc-open { animation: qc-expand .2s var(--ease-out); }
 
 /* article gate: the join card fades up after the text */
 .article-read-cta { animation: list-in .32s var(--ease-out) .12s backwards; }

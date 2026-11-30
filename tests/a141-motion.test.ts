@@ -9,7 +9,7 @@ const block = css.slice(css.indexOf('A141: motion.'))
 describe('A141 · motion', () => {
   it('only animates transform and opacity in the new block', () => {
     const keyframes = [...block.matchAll(/@keyframes [\w-]+ \{([^@]*?\}) \}/g)].map((m) => m[1])
-    expect(keyframes.length).toBeGreaterThanOrEqual(4)
+    expect(keyframes.length).toBeGreaterThanOrEqual(3)
     for (const k of keyframes) expect(k).not.toMatch(/\b(width|height|top|left|margin|padding|box-shadow|background)/)
   })
   it('turns every animation and transition off under prefers-reduced-motion', () => {

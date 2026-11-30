@@ -45,7 +45,6 @@ describe('composerKeySubmits', () => {
     const files = [
       'src/lib/composer-keys.ts',
       'src/components/composer/composer-frame.tsx',
-      'src/components/feed/quick-composer.tsx',
       'src/components/feed/composer.tsx',
       'src/components/anon/anon-composer.tsx',
     ]
@@ -54,10 +53,10 @@ describe('composerKeySubmits', () => {
       expect(src, f).not.toMatch(/enterToSend|enterSends|quickShouldSubmit/)
     }
     const frame = readFileSync(join(__dirname, '..', 'src/components/composer/composer-frame.tsx'), 'utf8')
-    const quick = readFileSync(join(__dirname, '..', 'src/components/feed/quick-composer.tsx'), 'utf8')
+    const quick = readFileSync(join(__dirname, '..', 'src/components/feed/composer.tsx'), 'utf8')
     expect(frame).toContain('composerKeySubmits')
     expect(frame).toContain('COMPOSER_ENTER_KEY_HINT')
-    // A149: the quick composer runs on the shared ComposerTextarea, so it gets the same key rule
+    // A149/A153: the one post composer runs on the shared ComposerTextarea, so it gets the same key rule
     expect(quick).toMatch(/<ComposerTextarea/)
     expect(quick).toMatch(/onSubmitShortcut=/)
     expect(COMPOSER_ENTER_KEY_HINT).toBe('enter')

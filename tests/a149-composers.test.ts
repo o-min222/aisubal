@@ -37,58 +37,22 @@ const lines = (n: number) => Array.from({ length: n }, (_, i) => `줄 ${i + 1}`)
 const PHONE = '연락은 010-1234-5678 로 주세요'
 
 describe('A149 composer characterization', () => {
-  it('quick composer (/feed): grows to 160px, Ctrl+Enter posts real/members, send button only with text', async () => {
+  // A153: one new-post form on /feed (no quick/full modes): one line that grows, chips under it, 게시 off while empty
+  it('feed composer: one line that grows to 480px, no expand/fold, Ctrl+Enter posts real with visibility/agent/urls', async () => {
     const { page, sent, close } = await open('/feed')
-    const input = 'section.qc textarea.qc-input'
-    // A150: the send slot is always there (so the field never narrows) but hidden until there's text
-    await expect(page.locator('section.qc .qc-send').isVisible()).resolves.toBe(false)
-    const h0 = await height(page, input)
-    await page.fill(input, lines(30))
-    const h1 = await height(page, input)
-    expect(h1).toBeGreaterThan(h0)
-    expect(h1).toBeLessThanOrEqual(161)
-    await expect(page.locator('section.qc .qc-send').isVisible()).resolves.toBe(true)
-    await page.fill(input, '빠른 글')
-    await page.locator(input).press('Control+Enter')
-    await page.waitForTimeout(400)
-    expect(sent).toHaveLength(1)
-    expect(sent[0].url).toBe('/api/feed')
-    expect(sent[0].body).toMatchObject({ body: '빠른 글', postedAs: 'real' })
-    // A150: link previews ride along like the full composer's (none here)
-    expect(Object.keys(sent[0].body).sort()).toEqual(['agentInteraction', 'body', 'postedAs', 'urls', 'visibility'])
-    expect(sent[0].body.urls).toEqual([])
-    await close()
-  }, 60_000)
-
-  it('quick composer: PII needs a second press; 질문해요 adds isQuestion; ⤢ carries the text into the full composer', async () => {
-    const { page, sent, close } = await open('/feed')
-    const input = 'section.qc textarea.qc-input'
-    await page.fill(input, PHONE)
-    await expect(page.locator('section.qc .qc-pii').count()).resolves.toBe(1)
-    await page.click('section.qc .qc-send')
-    await page.waitForTimeout(300)
-    expect(sent).toHaveLength(0)
-    await page.locator('section.qc .qc-chip', { hasText: '질문' }).first().click()
-    await expect(page.locator('section.qc .q-tag').count()).resolves.toBe(1)
-    await page.click('section.qc .qc-send')
-    await page.waitForTimeout(400)
-    expect(sent).toHaveLength(1)
-    expect(sent[0].body).toMatchObject({ body: PHONE, isQuestion: true })
-    await page.goto(BASE + '/feed', { waitUntil: 'load' })
-    await page.fill(input, '이어서 크게')
-    await page.click('section.qc button[aria-label="크게 쓰기"]')
-    await expect(page.locator('.qc-open textarea.composer-input').inputValue()).resolves.toBe('이어서 크게')
-    await close()
-  }, 60_000)
-
-  it('full composer (feed): grows to 480px, @ suggests mentions, PII relabels the button, posts with visibility/urls', async () => {
-    const { page, sent, close } = await open('/feed')
-    await page.click('section.qc button[aria-label="크게 쓰기"]')
-    const input = '.qc-open textarea.composer-input'
-    const submit = '.qc-open .composer-submit'
+    const root = '.composer.feed-composer'
+    const input = `${root} textarea.composer-input`
+    const submit = `${root} .composer-submit`
+    await expect(page.locator('.composer').count()).resolves.toBe(1)
+    await expect(page.locator('[aria-label="크게 쓰기"], [aria-label="접기"], .qc-icon, .qc-fold').count()).resolves.toBe(0)
+    await expect(page.locator(input).getAttribute('rows')).resolves.toBe('1')
+    await expect(page.locator(input).getAttribute('placeholder')).resolves.toBe('무슨 생각을 하고 있나요?')
     await expect(page.locator(submit).isDisabled()).resolves.toBe(true)
-    await expect(page.locator(input).getAttribute('rows')).resolves.toBe('3')
-    await expect(page.locator('.qc-open input[type=file]').getAttribute('accept')).resolves.toContain('image/heic')
+    // one image button, one picker
+    await expect(page.locator(`${root} input[type=file]`).count()).resolves.toBe(1)
+    await expect(page.locator(`${root} input[type=file]`).getAttribute('accept')).resolves.toContain('image/heic')
+    const h0 = await height(page, input)
+    expect(h0).toBeLessThan(48)
     await page.fill(input, lines(60))
     const h = await height(page, input)
     expect(h).toBeGreaterThan(200)
@@ -96,16 +60,44 @@ describe('A149 composer characterization', () => {
     await page.fill(input, '')
     await page.locator(input).pressSequentially('@d')
     await page.waitForSelector('.mention-pop', { timeout: 5000 })
+    await page.fill(input, '한 줄 글')
+    await expect(page.locator(submit).isDisabled()).resolves.toBe(false)
+    await page.locator(input).press('Control+Enter')
+    await page.waitForTimeout(400)
+    expect(sent).toHaveLength(1)
+    expect(sent[0].url).toBe('/api/feed')
+    expect(sent[0].body).toMatchObject({ body: '한 줄 글', postedAs: 'real', urls: [] })
+    expect(sent[0].body).toHaveProperty('visibility')
+    expect(sent[0].body).toHaveProperty('agentInteraction')
+    expect(sent[0].body).not.toHaveProperty('isQuestion')
+    await close()
+  }, 60_000)
+
+  it('feed composer chips: 질문해요 switches isQuestion (types nothing); a starter prefills and toggles back; PII needs a second press', async () => {
+    const { page, sent, close } = await open('/feed')
+    const root = '.composer.feed-composer'
+    const input = `${root} textarea.composer-input`
+    const submit = `${root} .composer-submit`
+    const chips = await page.locator(`${root} .composer-chip`).allTextContents()
+    expect(chips).toEqual(['질문해요', '이거 써봤어요', '잡담'])
+    await page.locator(`${root} .composer-chip`, { hasText: '이거 써봤어요' }).click()
+    await expect(page.locator(input).inputValue()).resolves.toBe('오늘 써 본 AI: ')
+    await page.locator(`${root} .composer-chip`, { hasText: '잡담' }).click()
+    await expect(page.locator(input).inputValue()).resolves.toBe('그냥 잡담인데, ')
+    await page.locator(`${root} .composer-chip`, { hasText: '잡담' }).click()
+    await expect(page.locator(input).inputValue()).resolves.toBe('')
     await page.fill(input, PHONE)
+    await page.locator(`${root} .composer-chip`, { hasText: '질문해요' }).click()
+    await expect(page.locator(input).inputValue()).resolves.toBe(PHONE)
+    await expect(page.locator(`${root} .composer-chip`, { hasText: '질문해요' }).getAttribute('aria-pressed')).resolves.toBe('true')
+    await expect(page.locator(`${root} .q-tag`).count()).resolves.toBe(1)
     await page.click(submit)
     await expect(page.locator(submit).textContent()).resolves.toBe('그래도 게시')
     expect(sent).toHaveLength(0)
     await page.click(submit)
     await page.waitForTimeout(400)
     expect(sent).toHaveLength(1)
-    expect(sent[0].body).toMatchObject({ body: PHONE, postedAs: 'real', urls: [] })
-    expect(sent[0].body).toHaveProperty('visibility')
-    expect(sent[0].body).toHaveProperty('agentInteraction')
+    expect(sent[0].body).toMatchObject({ body: PHONE, isQuestion: true })
     await close()
   }, 60_000)
 

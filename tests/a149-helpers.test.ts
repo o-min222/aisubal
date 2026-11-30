@@ -43,7 +43,7 @@ describe('A149 shared helpers are used', () => {
       expect(src, f).toMatch(/useShare\(\)/)
       expect(src, f).not.toMatch(/navigator\.share|clipboard\.writeText/)
     }
-    for (const f of ['src/components/feed/composer.tsx', 'src/components/feed/quick-composer.tsx', 'src/components/anon/anon-composer.tsx', 'src/components/articles/article-comments.tsx'])
+    for (const f of ['src/components/feed/composer.tsx', 'src/components/anon/anon-composer.tsx', 'src/components/articles/article-comments.tsx'])
       expect(readFileSync(f, 'utf8'), f).toMatch(/await fetchJson</)
   })
 })

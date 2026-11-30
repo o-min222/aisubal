@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { canAskQuestion, stripQuestionStarter } from '@/lib/question-rules'
-import { QUICK_STARTERS } from '@/lib/quick-post-rules'
+import { POST_STARTERS } from '@/lib/quick-post-rules'
 
 const read = (p: string) => readFileSync(p, 'utf8')
 
@@ -30,15 +30,11 @@ describe('A97 · question posts come from the 질문해요 button, not the text 
 
 describe('A97 · composer and card', () => {
   it('the existing 질문해요 chip is a switch: it types no sentence', () => {
-    const ask = QUICK_STARTERS.find((s) => s.id === 'ask')!
-    expect(ask.label).toBe('질문해요')
-    expect(ask.prefill).toBeNull()
-    const qc = read('src/components/feed/quick-composer.tsx')
-    expect(qc).toContain("if (s.id === 'ask') { setQuestion((q) => !q)")
-    expect(qc).toContain("aria-pressed={s.id === 'ask' ? question : undefined}")
-    expect(qc).toContain('...(question ? { isQuestion: true } : {})')
-    expect(qc).toContain('initialQuestion={question}')
-    expect(qc).toMatch(/\{question && <span className="q-tag"><T>질문<\/T><\/span>\}/)
+    // A153: 질문해요 is the composer's own switch, not a sentence starter
+    expect(POST_STARTERS.map((s) => s.label)).not.toContain('질문해요')
+    const c = read('src/components/feed/composer.tsx')
+    expect(c).toContain('aria-pressed={question} onClick={() => { setQuestion((q) => !q)')
+    expect(c).toMatch(/question && <span className="q-tag composer-q-tag"><T>질문<\/T><\/span>/)
   })
   it('the full composer carries it, only for posts that can be questions', () => {
     const c = read('src/components/feed/composer.tsx')

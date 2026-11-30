@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { addPendingPost, pendingPostsFor, pendingTimelinePost, settlePendingPosts } from '@/lib/pending-posts'
 import { pendingKey } from '@/lib/pending-rules'
 
@@ -59,9 +59,7 @@ describe('A150 · a just-sent post shows at once', () => {
     vi.useRealTimers()
   })
 
-  it('both composers add the pending card for root posts; the feed and group timelines render it', () => {
-    const quick = read('src/components/feed/quick-composer.tsx')
-    expect(quick).toContain('addPendingPost(')
+  it('the composer adds the pending card for root posts; the feed and group timelines render it', () => {
     const full = read('src/components/feed/composer.tsx')
     expect(full).toMatch(/if \(!isReply && data\.id\) \{\s+addPendingPost\(/)
     expect(read('src/components/feed/feed-board.tsx')).toContain('<PendingPosts')
@@ -70,20 +68,24 @@ describe('A150 · a just-sent post shows at once', () => {
   })
 })
 
-describe('A150 · the quick composer attaches an image and previews links itself', () => {
-  const quick = read('src/components/feed/quick-composer.tsx')
-  it('has an image button in the field, keeps the image (no jump to the full composer) and sends it', () => {
-    expect(quick).toContain('className="qc-attach"')
-    expect(quick).toContain('const attach = useImageAttach(null)')
-    expect(quick).toContain('imagePath: image.path')
+describe('A153 · one new-post form', () => {
+  const c = read('src/components/feed/composer.tsx')
+  it('the feed uses the shared composer; the quick composer and its modes are gone', () => {
+    expect(existsSync('src/components/feed/quick-composer.tsx')).toBe(false)
+    const feed = read('src/app/(app)/feed/page.tsx')
+    expect(feed).toContain('<Composer me={{ ...composerIdentity(state.member), groupIdentities }} className="feed-composer" />')
+    expect(feed).not.toMatch(/QuickComposer/)
+    expect(read('src/app/globals.css')).not.toMatch(/\.qc[-\s{]/)
   })
-  it('shows link previews and sends their urls', () => {
-    expect(quick).toContain('useLinkPreviews(body)')
-    expect(quick).toContain('<LinkCarousel')
-    expect(quick).toContain('urls: previews.urls')
+  it('one image button, link previews sent as urls, one placeholder, starts one line tall', () => {
+    expect(c.match(/<ImagePlus/g)).toHaveLength(1)
+    expect(c).toContain('useLinkPreviews(')
+    expect(c).toContain('<LinkCarousel')
+    expect(c).toContain('tr(FEED_PLACEHOLDER)')
+    expect(c).toContain('rows={1}')
   })
-  it('reserves the send slot so the field width never changes while typing', () => {
-    expect(quick).toContain('data-idle={!body.trim() || undefined}')
-    expect(read('src/app/globals.css')).toContain('.qc-send[data-idle] { visibility: hidden; }')
+  it('질문해요 appears once (as a chip), starters do not duplicate the image button', () => {
+    expect(c.match(/<T>질문해요<\/T>/g)).toHaveLength(1)
+    expect(read('src/lib/quick-post-rules.ts')).not.toMatch(/스크린샷 한 장|'shot'/)
   })
 })

@@ -9,7 +9,7 @@ import { managedGroupIdentities } from '@/lib/data/groups'
 import { composerIdentity } from '@/lib/composer-identity'
 import { isFeedId } from '@/lib/feed-ids'
 import { FEED_SCOPES, feedHref, parseFeedScope } from '@/lib/social-rules'
-import { QuickComposer } from '@/components/feed/quick-composer'
+import { Composer } from '@/components/feed/composer'
 import { FeedFilter } from '@/components/feed/feed-filter'
 import { FeedBoard } from '@/components/feed/feed-board'
 import { FeedTimeline } from '@/components/feed/feed-timeline'
@@ -64,8 +64,8 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
       <div className="feed-head">
         <FeedFilter active={scope} items={FEED_SCOPES.map((s) => ({ id: s.id, label: s.label, href: feedHref(s.id) }))} />
       </div>
-      {/* A62: one light line on every screen size; ⤢ opens the full composer */}
-      <QuickComposer me={{ ...composerIdentity(state.member), groupIdentities }} />
+      {/* A153: the one new-post form (starts one line tall and grows; no compact/expanded modes) */}
+      <Composer me={{ ...composerIdentity(state.member), groupIdentities }} className="feed-composer" />
       <FriendRequestsCard people={incoming.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl }))} total={incoming.length} />
       {/* A26: whose posts these are, and where to manage that list */}
       {(scope === 'following' || scope === 'friends') && (

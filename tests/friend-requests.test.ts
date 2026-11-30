@@ -53,7 +53,7 @@ describe('A86 · incoming friend requests', () => {
     expect(menu).toMatch(/account-dot/)
     expect(menu).toMatch(/requests > 0 \? FRIEND_REQUESTS_HREF/)
     const feed = src('src/app/(app)/feed/page.tsx')
-    expect(feed.indexOf('<FriendRequestsCard')).toBeGreaterThan(feed.indexOf('<QuickComposer'))
+    expect(feed.indexOf('<FriendRequestsCard')).toBeGreaterThan(feed.indexOf('<Composer'))
     expect(src('src/components/social/social-manager.tsx')).toMatch(/className="sm-inbox"/)
   })
 })

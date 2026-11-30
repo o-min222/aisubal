@@ -23,8 +23,8 @@ describe('A139 · auto-growing textareas never show a stray scrollbar', () => {
     expect(el.style.height).toBe('160px')
     expect(el.style.overflowY).toBe('auto')
   })
-  it('the quick composer and shared composer inputs hide the scrollbar chrome', () => {
-    for (const sel of ['.qc-input', '.composer-input']) {
+  it('the shared composer input hides the scrollbar chrome', () => {
+    for (const sel of ['.composer-input']) {
       const block = css.slice(css.indexOf(`${sel} {`), css.indexOf('}', css.indexOf(`${sel} {`)))
       expect(block).toContain('scrollbar-width: none')
       expect(block).toContain('overflow-y: hidden')

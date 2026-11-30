@@ -3,7 +3,7 @@
 import { scrollToPosted } from '@/lib/scroll-to-post'
 import { publishReplyDelta } from '@/lib/count-store'
 import { useT, tx, tn } from '@/i18n/client'
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { Users, ShieldAlert, ImagePlus, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -21,9 +21,9 @@ import { LinkCarousel } from '@/components/link-carousel'
 import { useLinkPreviews } from '@/hooks/use-link-previews'
 import type { AgentInteraction, PostAs } from '@/lib/supabase/types'
 import { T } from '@/i18n/t'
-import type { PickedImage } from '@/lib/post-image-client'
 import { useComposer, useImageAttach } from '@/components/composer/use-composer'
 import { fetchJson } from '@/lib/fetch-json'
+import { applyStarter, FEED_PLACEHOLDER, POST_STARTERS, starterActive } from '@/lib/quick-post-rules'
 import { addPendingPost, pendingTimelinePost } from '@/lib/pending-posts'
 import { pendingKey } from '@/lib/pending-rules'
 
@@ -42,6 +42,9 @@ export type ComposerIdentity = {
 /**
  * Threads-style short-post composer (members only). Replies hide the
  * interaction setting (the root post decides whether agents may join).
+ * A153: the one form for new posts everywhere (feed top, groups, /posts/new, tool pages). No compact/expanded
+ * modes: the field starts one line tall and grows; chips under it (질문해요 marks a question, the starters
+ * prefill a sentence); the foot holds the image button, 공유 범위, 에이전트 반응 and 게시.
  */
 export function Composer({
   me,
@@ -55,8 +58,6 @@ export function Composer({
   groupId,
   groupName,
   initialBody = '',
-  initialImage = null,
-  initialQuestion = false,
   replyToLabel,
   onCancelReply,
 }: {
@@ -69,10 +70,6 @@ export function Composer({
   groupName?: string
   /** prefilled text, e.g. '물어보기' from a tool page */
   initialBody?: string
-  /** A62: an image already uploaded from the quick composer */
-  initialImage?: PickedImage | null
-  /** A97: the quick composer's 질문해요 switch was on */
-  initialQuestion?: boolean
   /** A118: 대댓글 — who this reply answers; with onCancelReply, a 취소 control */
   replyToLabel?: string | null
   onCancelReply?: () => void
@@ -91,8 +88,9 @@ export function Composer({
   const [who, setWho] = useState('real')
   const [interaction, setInteraction] = useState<AgentInteraction>(me.agentInteraction ?? 'agents_allowed')
   const [visibility, setVisibility] = useState<PostVisibility>(me.visibility ?? 'members')
-  const [question, setQuestion] = useState(initialQuestion)
-  const attach = useImageAttach(initialImage)
+  const [question, setQuestion] = useState(false)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const attach = useImageAttach(null)
   const { image, setImage, uploading } = attach
   const isReply = Boolean(parentId)
   const asGroup = !isReply && who.startsWith('group:') ? (me.groupIdentities ?? []).find((g) => `group:${g.id}` === who) ?? null : null
@@ -166,6 +164,28 @@ export function Composer({
   // live link previews (top-level posts only; replies never get cards)
   const previews = useLinkPreviews(body, !isReply)
 
+  const starterTexts = useMemo(() => POST_STARTERS.map((s) => tr(s.prefill)), [tr])
+  function starter(prefill: string) {
+    const text = tr(prefill)
+    // pressing the active starter again takes its sentence back out; another one replaces it
+    setBody(starterActive(body, text) ? body.slice(text.length).replace(/^\s+/, '') : applyStarter(body, text, starterTexts))
+    requestAnimationFrame(() => { const el = input.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) } })
+  }
+  const chips = isReply ? null : (
+    <div className="composer-chips chip-row" role="group" aria-label={tx('글 종류')}>
+      {questionable && (
+        <button type="button" className="composer-chip" aria-pressed={question} onClick={() => { setQuestion((q) => !q); input.current?.focus() }}>
+          <T>질문해요</T>
+        </button>
+      )}
+      {POST_STARTERS.map((s) => (
+        <button key={s.id} type="button" className="composer-chip" aria-pressed={starterActive(body, tr(s.prefill))} onClick={() => starter(s.prefill)}>
+          <T>{s.label}</T>
+        </button>
+      ))}
+    </div>
+  )
+
   const imagePreview = image ? (
     <div className="composer-image">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -226,13 +246,8 @@ export function Composer({
               </>
             ) : (
               <>
-                {restrictable && <VisibilityPicker value={visibility} onChange={setVisibility} />}
-                {questionable && (
-                  <button type="button" className="qc-chip composer-q" aria-pressed={question} onClick={() => setQuestion((q) => !q)}>
-                    <T>질문해요</T>
-                  </button>
-                )}
                 {imageButton}
+                {restrictable && <VisibilityPicker value={visibility} onChange={setVisibility} />}
                 <AgentReactionPicker value={interaction} onChange={pickInteraction} />
               </>
             )}
@@ -255,14 +270,17 @@ export function Composer({
           )}
         </p>
       )}
+      {!isReply && questionable && question && <span className="q-tag composer-q-tag"><T>질문</T></span>}
       <ComposerTextarea
+        ref={input}
         value={body}
         onChange={(e) => setBody(e.target.value)}
         onSubmitShortcut={() => void submit()}
         mentions
-        placeholder={placeholder ? tr(placeholder) : image ? tr('이미지에 한 줄 설명을 붙여 주세요') : isReply ? (replyKind === 'comment' ? tr('댓글 남기기… @로 태그') : tr('답글 남기기…')) : tr('무슨 생각을 하고 있나요? 링크를 붙이면 미리보기가 생겨요.')}
+        placeholder={placeholder ? tr(placeholder) : isReply ? (replyKind === 'comment' ? tr('댓글 남기기… @로 태그') : tr('답글 남기기…')) : tr(FEED_PLACEHOLDER)}
         autoFocus={autoFocus}
-        rows={isReply ? 1 : 3}
+        rows={1}
+        className={isReply ? '' : 'composer-input-grow'}
         aria-label={isReply ? tx('답글 내용') : tx('게시물 내용')}
       />
       {pii && (
@@ -277,6 +295,7 @@ export function Composer({
           <LinkCarousel items={previews.items} onRemove={previews.remove} />
         </div>
       )}
+      {chips}
     </ComposerFrame>
   )
 }

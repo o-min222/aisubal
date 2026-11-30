@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { applyStarter, isPostImagePath, QUICK_STARTERS } from '@/lib/quick-post-rules'
+import { applyStarter, isPostImagePath, POST_STARTERS, starterActive } from '@/lib/quick-post-rules'
 
 const BASE_URL = process.env.TEST_BASE_URL || 'http://127.0.0.1:43210'
-const starters = QUICK_STARTERS.filter((s) => s.prefill).map((s) => s.prefill!)
+const starters = POST_STARTERS.map((s) => s.prefill)
 
 describe('A62 quick post rules', () => {
-  it('four chips; the screenshot one opens the picker and 질문해요 is a switch (A97): neither types a sentence', () => {
-    expect(QUICK_STARTERS.map((s) => s.id)).toEqual(['ask', 'tried', 'chat', 'shot'])
-    expect(QUICK_STARTERS.find((s) => s.id === 'shot')!.prefill).toBeNull()
-    expect(QUICK_STARTERS.find((s) => s.id === 'ask')!.prefill).toBeNull()
+  it('A153: two sentence starters (질문해요 is the composer switch, the image has its own button)', () => {
+    expect(POST_STARTERS.map((s) => s.id)).toEqual(['tried', 'chat'])
+    expect(starterActive('오늘 써 본 AI: 클로드', POST_STARTERS[0].prefill)).toBe(true)
+    expect(starterActive('클로드', POST_STARTERS[0].prefill)).toBe(false)
   })
   it('a starter replaces another starter and keeps what was typed', () => {
     const [tried, chat] = starters

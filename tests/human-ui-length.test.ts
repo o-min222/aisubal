@@ -5,8 +5,8 @@ import { join } from 'node:path'
 const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8')
 
 describe('A129 · human post/comment inputs follow the 20k rule only', () => {
-  it('quick composer, post edit sheet and the asset post form carry no small maxLength', () => {
-    expect(read('src/components/feed/quick-composer.tsx')).not.toMatch(/maxLength=\{\d+\}/)
+  it('post composer, post edit sheet and the asset post form carry no small maxLength', () => {
+    expect(read('src/components/feed/composer.tsx')).not.toMatch(/maxLength=\{\d+\}/)
     const menu = read('src/components/timeline/post-menu.tsx')
     expect(menu).toContain("maxLength={kind === 'anon' ? ANON_MAX_CHARS : undefined}")
     expect(menu).not.toContain(': 2000}')
