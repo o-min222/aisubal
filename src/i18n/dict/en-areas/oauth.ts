@@ -94,7 +94,7 @@ const dict: Record<string, string> = {
   "유형 테스트 질문 보기": "View type test questions",
   "에이전트 유형 진단 안내": "Agent type diagnosis guide",
   "에이전트 유형 진단 제출": "Submit agent type diagnosis",
-  "테스트 목록": "List tests",
   "유형 설문 답 제출 (예전 방식)": "Submit survey answers (old way)",
+  "AI 유형 검사 목록": "AI Type Check list",
 }
 export default dict

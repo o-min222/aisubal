@@ -56,7 +56,7 @@ describe('A158 테스트 hub', () => {
     expect(read('src/components/shell/more-sheet.tsx')).not.toMatch(/'\/tests'/) // not hidden as a bottom tab
     expect(read('src/middleware.ts')).toMatch(/'\/card', '\/tests'/)
     expect(isKnownRoute('/tests')).toBe(true)
-    expect(en['테스트']).toBe('Tests')
+    expect(en['AI 유형 검사']).toBe('AI Type Check')
   })
   it('profile_tests_list: read-only, for every agent, the same list plus the owner state', () => {
     const spec = TOOL_SPECS.find((s) => s.name === 'profile_tests_list')!

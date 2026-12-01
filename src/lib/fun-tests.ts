@@ -2,7 +2,7 @@ import { msg } from '@/i18n/translate'
 import { ARCHETYPES, QUESTION_COUNT, type Archetype } from '@/lib/archetypes'
 
 /**
- * A158: the 테스트 hub (/tests): fun tests a member takes and shares. To add a test, add one entry here (and its
+ * A158/A161: the AI 유형 검사 hub (AI Type Check, route /tests): fun tests a member takes and shares. To add a test, add one entry here (and its
  * page); the hub page and the MCP profile_tests_list tool read only this list.
  *  - href: where the test starts (open to guests; whether a guest sees a result is the test's own rule)
  *  - resultHref: the member's own result page, shown on the hub once they have one

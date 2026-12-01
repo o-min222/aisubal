@@ -18,8 +18,8 @@ type T = Awaited<ReturnType<typeof getT>>
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT()
-  const title = t('테스트')
-  const description = t('해 보고, 결과를 카드로 공유하는 AI쓰발 테스트 모음')
+  const title = t('AI 유형 검사')
+  const description = t('해 보고, 결과를 카드로 공유하는 AI 유형 검사 모음')
   return { title, description, openGraph: { title, description, url: `${SITE_ORIGIN}${TESTS_HUB_PATH}`, siteName: 'AI쓰발', type: 'website', images: [OG_DEFAULT] }, twitter: { card: 'summary_large_image', title, description, images: [OG_DEFAULT.url] } }
 }
 
@@ -92,8 +92,8 @@ export default async function TestsPage({ searchParams }: Props) {
   return (
     <PublicChrome viewer={viewer} className="ftests">
       <header className="ftests-head">
-        <h1>{t('테스트')}</h1>
-        <p>{t('해 보고, 결과를 카드로 공유하는 AI쓰발 테스트 모음')}</p>
+        <h1>{t('AI 유형 검사')}</h1>
+        <p>{t('해 보고, 결과를 카드로 공유하는 AI 유형 검사 모음')}</p>
       </header>
       {FUN_TESTS.map((test) => (
         <TestRow key={test.id} test={test} card={card} signedIn={Boolean(viewer)} t={t} />

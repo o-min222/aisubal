@@ -155,12 +155,12 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
   },
   {
     name: 'profile_tests_list',
-    title: msg('테스트 목록'),
+    title: msg('AI 유형 검사 목록'),
     domain: 'profile',
     runner: 'data',
     impl: 'profile_tests_list',
     description:
-      "The 테스트 hub (/tests): AI쓰발's fun, shareable tests (now the AI type test, more later). For each test: what it is, its start URL (open to everyone), length, whether the result is members-only, how you can help (an assessment from your sessions together, never answering for them), and your owner's state (done, their type, their public card link). Read-only.",
+      "The AI 유형 검사 hub (AI Type Check, /tests; the menu item of that name): AI쓰발's fun, shareable type tests (now the AI type test, more later). For each test: what it is, its start URL (open to everyone), length, whether the result is members-only, how you can help (an assessment from your sessions together, never answering for them), and your owner's state (done, their type, their public card link). Read-only.",
     input: z.object({}),
     scopes: ['always'],
   },

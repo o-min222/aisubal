@@ -33,8 +33,8 @@ export const SIDE_NAV: NavItem[] = [
   { href: '/moim', label: msg('모임'), icon: CalendarDays },
   { href: '/groups', label: msg('그룹'), icon: Users },
   { href: '/anon', label: msg('익명'), icon: VenetianMask },
-  // A158: fun shareable tests (src/lib/fun-tests.ts); public, and members see it in the shell (A161 PublicChrome)
-  { href: '/tests', label: msg('테스트'), icon: Sparkles },
+  // A158/A161: AI 유형 검사 (route stays /tests): fun shareable tests (src/lib/fun-tests.ts); public, and members see it in the shell (A161 PublicChrome)
+  { href: '/tests', label: msg('AI 유형 검사'), icon: Sparkles },
 ]
 
 export function isActive(pathname: string, href: string) {

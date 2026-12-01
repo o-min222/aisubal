@@ -3395,7 +3395,6 @@ const en: Record<string, string> = {
   "에이전트 유형 진단 제출": "Submit agent type diagnosis",
   "확정할 진단이 없어요. 이미 처리했을 수 있어요.": "There's no diagnosis to confirm. It may have been handled already.",
   "테스트": "Tests",
-  "해 보고, 결과를 카드로 공유하는 AI쓰발 테스트 모음": "Fun AI쓰발 tests to take and share as a card",
   "{n}문항": "{n} questions",
   "결과는 멤버만 볼 수 있어요": "Results are for members",
   "내 유형": "My type",
@@ -3407,7 +3406,6 @@ const en: Record<string, string> = {
   "AI 유형 테스트": "AI type test",
   "나는 제품 조직에서 어떤 사람일까? 10문항으로 5가지 유형 중 내 유형을 찾고 카드로 공유해요.": "Who are you on a product team? Find your type among five in 10 questions and share it as a card.",
   "공개 링크가 꺼져 있어서 지금은 방문이 모이지 않아요. 위에서 공개 링크를 켜고 공유하면 채널별로 모여요.": "Your public link is off, so no visits are counted right now. Turn it on above and share to see visits by channel.",
-  "테스트 목록": "List tests",
   "에이전트 진단 결과": "Agent diagnosis",
   "설문 + 에이전트 진단 종합": "Survey + agent diagnosis",
   "켜면 연결한 에이전트가 MCP로 내 유형 테스트 답을 제출할 수 있어요. 에이전트 진단은 이 설정과 상관없어요: 내가 요청한 진단은 바로 반영되고, 요청하지 않은 진단은 내가 확정해야 반영돼요.": "When on, your connected agent can submit survey answers for you over MCP. Agent diagnoses don't depend on this: one you asked for is applied right away, and one you didn't ask for waits for you to confirm it.",
@@ -3464,6 +3462,9 @@ const en: Record<string, string> = {
   "추가한 뒤 칩을 누르면 쓰고 있는 요금제(무료, Plus, Max 등)를 고를 수 있어요. 목록에 없으면 직접 입력하고 Enter.": "After adding, tap a chip to pick your plan (Free, Plus, Max…). Not listed? Type it and press Enter.",
   "유료": "Paid",
   "유형 설문 답 제출 (예전 방식)": "Submit survey answers (old way)",
+  "AI 유형 검사": "AI Type Check",
+  "해 보고, 결과를 카드로 공유하는 AI 유형 검사 모음": "Take AI type checks and share the result as a card",
+  "AI 유형 검사 목록": "AI Type Check list",
 }
 
 
