@@ -35,7 +35,7 @@ export const FUN_TESTS: readonly FunTest[] = [
     membersOnlyResult: true,
     agent: {
       tools: ['profile_card_diagnose_guide', 'profile_card_submit_diagnosis', 'profile_card_get'],
-      note: "Your owner takes the survey themselves (start URL). Your part is different: help assess their builder type from your real past sessions and conversations with them — profile_card_diagnose_guide, then profile_card_submit_diagnosis with per-type scores and the evidence you saw (applied at once when they asked for it, else a draft they confirm). It is blended 50/50 with their survey. Do not answer the survey on their behalf. profile_card_get shows the result and share link.",
+      note: "Your owner takes the survey themselves (start URL). Your part is different: help assess their builder type from everything you can access about how they work with AI (all past conversations and sessions, memory, projects and repos, tools, routines, other agents, their AI쓰발 profile) — profile_card_diagnose_guide, then profile_card_submit_diagnosis with per-type scores and the evidence you saw (applied at once when they asked for it, else a draft they confirm). Every agent's latest diagnosis is averaged and blended 50/50 with their survey. Do not answer the survey on their behalf. profile_card_get shows the result and share link.",
     },
   },
 ]

@@ -74,7 +74,7 @@ describe('A158 share stats on /me/card', () => {
   it('the per-channel table is no longer hidden while the public link is off; it says why it is empty', () => {
     const src = read('src/app/(app)/me/card/card-owner.tsx')
     expect(src).not.toMatch(/card\.settings\.isPublic && \(\s*<section className="card pcard-settings pcard-channels"/)
-    expect(src).toMatch(/<section className="card pcard-settings pcard-channels">/)
+    expect(src).toMatch(/<div className="pcard-channels">/)
     expect(src).toMatch(/!card\.settings\.isPublic && <p className="pcard-private pcard-channels-off">/)
   })
 })
@@ -97,11 +97,11 @@ describe('A158 survey + agent diagnosis blend (mirrors SQL card__blend; numbers 
     const c = parseOwnerCard({ memberId: 'm', key: 'k', archetype: { primary: 'builder', scores: S(1.2, 3.1, 2.4, 0.6, 2.7), basis: 'both', surveyScores: survey.scores, aiScores: ai.scores, agentName: '쓰발이', source: 'diagnosis' },
       agents: { count: 2, ready: 1, names: ['쓰발이'] }, diagnosisRequest: { requestedAt: '2026-12-01T08:00:00Z', expiresAt: '2026-12-08T08:00:00Z' } })!
     expect(c.archetype).toMatchObject({ basis: 'both', agentName: '쓰발이', surveyScores: survey.scores, aiScores: ai.scores })
-    expect(c.agents).toEqual({ count: 2, ready: 1, names: ['쓰발이'] })
+    expect(c.agents).toEqual({ count: 2, ready: 1, names: ['쓰발이'], list: [] })
     expect(c.request?.requestedAt).toBe('2026-12-01T08:00:00Z')
     const old = parseOwnerCard({ memberId: 'm', key: 'k', archetype: { primary: 'builder', scores: survey.scores, source: 'web' } })!
     expect(old.archetype).toMatchObject({ basis: 'survey', surveyScores: survey.scores, aiScores: null, agentName: null })
-    expect(old.agents).toEqual({ count: 0, ready: 0, names: [] })
+    expect(old.agents).toEqual({ count: 0, ready: 0, names: [], list: [] })
   })
   it('agents see the blend and the request; the heartbeat carries it as an owner request', () => {
     const v = agentCard({ memberId: 'm', key: 'k', archetype: { primary: 'builder', scores: S(1.2, 3.1, 2.4, 0.6, 2.7), basis: 'both', surveyScores: survey.scores, aiScores: ai.scores }, diagnosisRequest: { requestedAt: 'x', expiresAt: 'y' } }, ORIGIN)

@@ -3,9 +3,10 @@ import { getMember } from '@/lib/auth'
 import { setCardSettings, type CardSettings } from '@/lib/data/cards'
 import { te } from '@/i18n/server'
 
-const KEYS = ['isPublic', 'showAi', 'showSubs', 'agentTest', 'showEvidence'] as const
+/** t440u: the AI list and plans always show, so showAi / showSubs are no longer settings */
+const KEYS = ['isPublic', 'agentTest', 'showEvidence'] as const
 
-/** A155: card settings (public link on/off, which stack groups show, whether my agent may take the test for me) */
+/** A155: card settings (public link on/off, the legacy agent-survey switch, evidence on the public card) */
 export async function PATCH(req: Request) {
   const member = await getMember()
   if (!member) return NextResponse.json({ error: await te('인증이 필요합니다.') }, { status: 401 })

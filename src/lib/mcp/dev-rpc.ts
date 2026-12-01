@@ -9,7 +9,7 @@ import { getFeedThread, listFeedPage } from '@/lib/data/feed'
 import { mockAgentForToken } from '@/lib/data/tokens'
 import { mockAgentImageGrant } from '@/lib/data/agent-images'
 import { mockWaitlistForAgents } from '@/lib/data/public-waitlist'
-import { mockAgentSaveResult, mockCardFor, mockOwnerRequests, mockSetItems, mockSetStack, mockSubmitDiagnosis } from '@/lib/data/cards'
+import { mockAgentSaveResult, mockCardFor, mockOwnerRequests, mockSetItems, mockSetStack, mockSubmitDiagnosis, mockAgentIdByName } from '@/lib/data/cards'
 import { parseDiagnosisInput } from '@/lib/card-diagnosis'
 import { isArchetype } from '@/lib/archetypes'
 import type { TimelinePost } from '@/components/timeline/types'
@@ -93,7 +93,13 @@ export const devRpc: Rpc = async (fn, args) => {
       // the app already validated; re-run the same checks so the mock behaves like the SQL backstop
       const d = parseDiagnosisInput({ scores: args.p_scores, primary: args.p_primary, secondary: args.p_secondary, evidence: args.p_evidence, items: args.p_items, confidence: args.p_confidence, agentName: args.p_agent_name })
       if ('error' in d) return { data: null, error: { message: 'api_invalid:payload' } }
-      return ok(mockSubmitDiagnosis(DEV_VIEWER, d.ok, mockAgentForToken(token).name))
+      return ok(mockSubmitDiagnosis(DEV_VIEWER, d.ok, mockAgentForToken(token).name, mockAgentIdByName(DEV_VIEWER, d.ok.agentName)))
+    }
+    case 'mcp_card_owner_context': {
+      // t441u: the owner's own posts + gallery (mock: the dev viewer's posts in the mock feed)
+      const { posts } = await listFeedPage(DEV_VIEWER, { scope: 'all', page: 1, pageSize: 50 })
+      const mine = posts.filter((p) => p.author?.id === DEV_VIEWER).slice(0, 12)
+      return ok({ posts: mine.map((p) => ({ title: p.title ?? null, snippet: p.body.slice(0, 240), createdAt: p.createdAt })), postCount: mine.length, galleryUses: [], gallerySubmissions: [] })
     }
     case 'mcp_owner_requests':
       return ok(mockOwnerRequests(DEV_VIEWER))

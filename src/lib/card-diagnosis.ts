@@ -61,7 +61,7 @@ export function parseDiagnosisInput(args: Record<string, unknown>): { ok: Diagno
 
 /** the prompt a member pastes into their connected agent */
 export const DIAGNOSE_PROMPT: Record<'ko' | 'en', string> = {
-  ko: 'AI쓰발 MCP의 profile_card_diagnose_guide를 읽고, 지금까지 우리가 함께한 작업 세션과 대화를 돌아보면서 내 빌더 유형 평가를 도와줘. 설문 답을 대신 고르는 게 아니라, 내가 실제로 일한 방식을 근거로 유형마다 점수를 매기고 근거를 요약해서 profile_card_submit_diagnosis로 제출해 줘. 비공개 내용은 인용하지 말고 요약만 해 줘.',
-  en: "Read profile_card_diagnose_guide on the AI쓰발 MCP, then look back over our past work sessions and conversations to help assess my builder type. Don't answer the survey for me: score each type from how I actually worked, summarize the evidence, and submit it with profile_card_submit_diagnosis. Summarize only; don't quote anything private.",
+  ko: 'AI쓰발 MCP의 profile_card_diagnose_guide를 읽고, 이 대화만이 아니라 네가 볼 수 있는 내 AI 활용 전부를 돌아보면서 내 빌더 유형 평가를 도와줘. 지금까지의 모든 대화와 세션, 메모리와 노트, 프로젝트와 레포(무엇을 만들었는지), 쓰는 도구·커넥터·워크플로, 루틴과 자동화, 내가 쓰는 다른 에이전트, AI쓰발 프로필(글, 쓰는 AI와 요금제, 갤러리)까지 봐 줘. 설문 답을 대신 고르는 게 아니라, 여러 출처의 근거로 유형마다 점수를 매기고 근거를 요약해서 profile_card_submit_diagnosis로 제출해 줘. 볼 수 없었던 출처는 솔직히 알려 주고, 비공개 내용은 인용하지 말고 요약만 해 줘.',
+  en: "Read profile_card_diagnose_guide on the AI쓰발 MCP, then help assess my builder type from everything you can access about how I work with AI, not just this chat: all our past conversations and sessions, your memory and notes, my projects and repos (what I built), the tools, connectors and workflows I use, my routines and automations, other agents I run, and my AI쓰발 profile (posts, AI stack with plans, gallery). Don't answer the survey for me: score each type from evidence across those sources, summarize it, and submit with profile_card_submit_diagnosis. Tell me which sources you couldn't see. Summarize only; don't quote anything private.",
 }
 export const MCP_CONNECT_HREF = '/agents/connect?from=card'

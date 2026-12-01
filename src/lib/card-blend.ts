@@ -48,3 +48,21 @@ export const BASIS_LABEL: Record<Basis, string> = {
   ai: msg('에이전트 진단 결과'),
   both: msg('설문 + 에이전트 진단 종합'),
 }
+
+/** A162: one agent's latest diagnosis (SQL member_card_agent_diagnoses) */
+export type AgentPart = ScorePart & { key: string; name: string; at: string }
+
+/**
+ * A162 (t438u): several agents → one AI part, mirroring SQL card__ai_recompute. Each type's score is the average
+ * across agents (1 decimal). One agent: its own primary/secondary. Several: the highest average (ties: how many
+ * agents picked it as primary, then the type order); secondary = the next one with an average of at least 5.
+ */
+export function combineAgents(agents: readonly AgentPart[]): ScorePart | null {
+  if (agents.length === 0) return null
+  const scores = Object.fromEntries(ARCHETYPES.map((t) => [t, round1(agents.reduce((n, a) => n + (a.scores[t] ?? 0), 0) / agents.length)])) as Scores
+  if (agents.length === 1) return { scores, primary: agents[0].primary, secondary: agents[0].secondary }
+  const picks = (t: Archetype) => agents.filter((a) => a.primary === t).length
+  const ranked = [...ARCHETYPES].sort((x, y) => scores[y] - scores[x] || picks(y) - picks(x) || ARCHETYPES.indexOf(x) - ARCHETYPES.indexOf(y))
+  const secondary = ranked.slice(1).find((t) => scores[t] >= 5) ?? null
+  return { scores, primary: ranked[0], secondary }
+}

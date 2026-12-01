@@ -107,7 +107,7 @@ describe('A157 consent + display', () => {
     expect(d.archetype).toMatchObject({ source: 'diagnosis', agentName: 'Grok Bot', evidence: null })
   })
   it('the owner preview hides evidence unless it is public; the public card gets it only through SQL card__arch', () => {
-    expect(read('src/app/(app)/me/card/card-owner.tsx')).toMatch(/!card\.settings\.showEvidence \? \{ \.\.\.card, archetype: \{ \.\.\.a, evidence: null \} \}/)
+    expect(read('src/app/(app)/me/card/card-owner.tsx')).toMatch(/!card\.settings\.showEvidence\s*\? \{ \.\.\.card, archetype: \{ \.\.\.a, evidence: null, agents: a\.agents\.map\(\(g\) => \(\{ \.\.\.g, evidence: null \}\)\) \} \}/)
     expect(read('src/lib/data/cards.ts')).toMatch(/!c\.settings\.showEvidence \? \{ \.\.\.pub\.archetype, evidence: null/)
   })
 })

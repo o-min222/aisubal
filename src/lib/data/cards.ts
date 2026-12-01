@@ -1,7 +1,8 @@
 import { createAnonClient } from '@/lib/supabase/anon'
 import { ARCHETYPES, cardChannel, isArchetype, scoreAnswers, type Archetype, type CardChannel, type Scores } from '@/lib/archetypes'
 import { isConfidence, type CardDiagnosis, type Confidence, type DiagnosisInput } from '@/lib/card-diagnosis'
-import { blendParts, type Basis, type ScorePart } from '@/lib/card-blend'
+import { blendParts, combineAgents, type AgentPart, type Basis, type ScorePart } from '@/lib/card-blend'
+import { isRelation, type ChemistryPerson } from '@/lib/chemistry'
 import { mockCardStack, mockSetItems, mockSetStack, type AiListItem } from './profile-stack'
 import { sb, isMock } from './client'
 
@@ -28,10 +29,16 @@ export type CardArchetype = {
   /** with an AI part: the owner always gets these; a public card only when the owner shows them */
   evidence: string[] | null
   confidence: Confidence | null
+  /** A162: every agent's latest diagnosis (newest first); the AI part is their average */
+  agents: AgentDiagnosis[]
 }
-/** A158: the member's agents that can take a 진단 요청 (ready = pledge signed) */
-export type CardAgents = { count: number; ready: number; names: string[] }
-export type DiagnosisRequest = { requestedAt: string; expiresAt: string }
+/** A162: one agent's diagnosis as the card shows it (evidence/confidence: owner, or public when shown) */
+export type AgentDiagnosis = { key: string; name: string; primary: Archetype; secondary: Archetype | null; scores: Scores; at: string; evidence: string[] | null; confidence: Confidence | null }
+/** A158/A162: the member's agents that can take a request (ready = pledge signed); list = the ready ones for the picker */
+export type CardAgentRef = { id: string; name: string; diagnosedAt: string | null }
+export type CardAgents = { count: number; ready: number; names: string[]; list: CardAgentRef[] }
+/** tokenIds = the agents asked (null = all ready agents) */
+export type DiagnosisRequest = { requestedAt: string; expiresAt: string; tokenIds: string[] | null }
 export type PublicCard = {
   memberId: string
   key: string
@@ -41,8 +48,11 @@ export type PublicCard = {
   archetype: CardArchetype | null
   /** the profile's 활용하는 AI list (members-visible items); subscribed = 구독 중, shown only when the owner shows it */
   stack: AiListItem[]
+  /** A162 (t437u): connections with a type and a public card (SQL card__chemistry); label/reason: src/lib/chemistry.ts */
+  chemistry: ChemistryPerson[]
 }
-export type CardSettings = { isPublic: boolean; showAi: boolean; showSubs: boolean; agentTest: boolean; showEvidence: boolean }
+/** t440u: the AI list and plans always show (no showAi / showSubs any more) */
+export type CardSettings = { isPublic: boolean; agentTest: boolean; showEvidence: boolean }
 export type ChannelStat = { channel: CardChannel; visits: number; signups: number }
 export type OwnerCard = PublicCard & { settings: CardSettings; referrals: number; channels: ChannelStat[]; diagnosis: CardDiagnosis | null; agents: CardAgents; request: DiagnosisRequest | null }
 
@@ -96,7 +106,35 @@ function parseArchetype(v: unknown): CardArchetype | null {
     agentName: diag && typeof a.agentName === 'string' && a.agentName ? a.agentName : null,
     evidence: diag && Array.isArray(a.evidence) ? strings(a.evidence) : null,
     confidence: diag && isConfidence(a.confidence) ? a.confidence : null,
+    agents: diag ? parseAgentDiagnoses(a.agents) : [],
   }
+}
+
+function parseAgentDiagnoses(v: unknown): AgentDiagnosis[] {
+  if (!Array.isArray(v)) return []
+  return v.flatMap((x) => {
+    const d = x as Record<string, unknown> | null
+    if (!d || typeof d.key !== 'string' || !isArchetype(d.primary)) return []
+    return [{
+      key: d.key,
+      name: typeof d.name === 'string' && d.name ? d.name : 'Agent',
+      primary: d.primary,
+      secondary: isArchetype(d.secondary) ? d.secondary : null,
+      scores: parseScores(d.scores),
+      at: String(d.at ?? ''),
+      evidence: Array.isArray(d.evidence) ? strings(d.evidence) : null,
+      confidence: isConfidence(d.confidence) ? d.confidence : null,
+    }]
+  })
+}
+
+function parseChemistry(v: unknown): ChemistryPerson[] {
+  if (!Array.isArray(v)) return []
+  return v.flatMap((x) => {
+    const r = x as Record<string, unknown> | null
+    if (!r || typeof r.key !== 'string' || !isArchetype(r.primary)) return []
+    return [{ key: r.key, name: typeof r.name === 'string' && r.name ? r.name : r.key, avatarUrl: typeof r.avatarUrl === 'string' && r.avatarUrl ? r.avatarUrl : null, primary: r.primary, secondary: isArchetype(r.secondary) ? r.secondary : null, relation: isRelation(r.relation) ? r.relation : 'follow' }]
+  }).slice(0, 60)
 }
 
 function parseDiagnosis(v: unknown): CardDiagnosis | null {
@@ -126,6 +164,7 @@ export function parseCard(v: unknown): PublicCard | null {
     avatarUrl: typeof c.avatarUrl === 'string' && c.avatarUrl ? c.avatarUrl : null,
     archetype: parseArchetype(c.archetype),
     stack: parseStack(c),
+    chemistry: parseChemistry(c.chemistry),
   }
 }
 
@@ -135,7 +174,8 @@ export function parseOwnerCard(v: unknown): OwnerCard | null {
   const s = ((v as Record<string, unknown>).settings ?? {}) as Record<string, unknown>
   return {
     ...card,
-    settings: { isPublic: s.isPublic === true, showAi: s.showAi !== false, showSubs: s.showSubs !== false, agentTest: s.agentTest === true, showEvidence: s.showEvidence === true },
+    // t440u: the AI list and its plans are always on the card (the two switches are gone; kept in the type for older rows)
+    settings: { isPublic: s.isPublic === true, agentTest: s.agentTest === true, showEvidence: s.showEvidence === true },
     referrals: Number((v as Record<string, unknown>).referrals) || 0,
     channels: parseChannels((v as Record<string, unknown>).channels),
     diagnosis: parseDiagnosis((v as Record<string, unknown>).diagnosis),
@@ -147,16 +187,22 @@ export function parseOwnerCard(v: unknown): OwnerCard | null {
 
 function parseAgents(v: unknown): CardAgents {
   const a = (v ?? {}) as Record<string, unknown>
-  return { count: Number(a.count) || 0, ready: Number(a.ready) || 0, names: strings(a.names).slice(0, 10) }
+  const list = Array.isArray(a.list)
+    ? a.list.flatMap((x) => {
+        const r = x as Record<string, unknown> | null
+        return r && typeof r.id === 'string' ? [{ id: r.id, name: typeof r.name === 'string' && r.name ? r.name : 'Agent', diagnosedAt: typeof r.diagnosedAt === 'string' ? r.diagnosedAt : null }] : []
+      })
+    : []
+  return { count: Number(a.count) || 0, ready: Number(a.ready) || 0, names: strings(a.names).slice(0, 10), list: list.slice(0, 20) }
 }
 function parseRequest(v: unknown): DiagnosisRequest | null {
   const r = v as Record<string, unknown> | null
-  return r && typeof r.requestedAt === 'string' ? { requestedAt: r.requestedAt, expiresAt: String(r.expiresAt ?? '') } : null
+  return r && typeof r.requestedAt === 'string' ? { requestedAt: r.requestedAt, expiresAt: String(r.expiresAt ?? ''), tokenIds: Array.isArray(r.tokenIds) ? strings(r.tokenIds) : null } : null
 }
 
 // ---- local mock (DEV_BYPASS_AUTH) ----
-type AiPart = ScorePart & { agentName: string; evidence: string[]; confidence: Confidence; at: string }
-type MockCard = { settings: CardSettings; survey: (ScorePart & { at: string; source: CardSource }) | null; ai: AiPart | null; diagnosis?: CardDiagnosis | null; request?: DiagnosisRequest | null }
+type AiPart = AgentPart & { evidence: string[]; confidence: Confidence }
+type MockCard = { settings: CardSettings; survey: (ScorePart & { at: string; source: CardSource }) | null; agents: AiPart[]; diagnosis?: CardDiagnosis | null; request?: DiagnosisRequest | null }
 const g = globalThis as unknown as { __aisubalCards?: Map<string, MockCard>; __aisubalCardVisits?: Map<string, number> }
 const mockVisits = () => (g.__aisubalCardVisits ??= new Map([['dev-user-id:threads', 12], ['dev-user-id:x', 5], ['dev-user-id:direct', 3]]))
 function mockChannels(memberId: string): ChannelStat[] {
@@ -174,30 +220,52 @@ const MOCK_MEMBERS: Record<string, { key: string; handle: string | null; name: s
   'dev-user-id': { key: 'dev', handle: 'dev', name: '개발자' },
   'member-1': { key: 'member-1', handle: null, name: '김민지' },
 }
-const NO_CARD = (): MockCard => ({ settings: { isPublic: false, showAi: true, showSubs: true, agentTest: false, showEvidence: false }, survey: null, ai: null })
-/** the archetype the SQL would return (card__arch with p_full) */
+const NO_CARD = (): MockCard => ({ settings: { isPublic: false, agentTest: false, showEvidence: false }, survey: null, agents: [] })
+/** the archetype the SQL would return (card__arch with p_full): the agents averaged (card__ai_recompute), then the blend */
 function mockArchetype(c: MockCard): CardArchetype | null {
-  const b = blendParts(c.survey, c.ai)
+  const agents = [...c.agents].sort((a, b) => b.at.localeCompare(a.at))
+  const ai = combineAgents(agents)
+  const b = blendParts(c.survey, ai)
   if (!b) return null
+  const last = agents[0] ?? null
   return {
     ...b,
-    updatedAt: [c.survey?.at, c.ai?.at].filter(Boolean).sort().pop() ?? '',
-    source: c.ai && (!c.survey || c.ai.at >= c.survey.at) ? 'diagnosis' : (c.survey?.source ?? 'web'),
+    updatedAt: [c.survey?.at, last?.at].filter(Boolean).sort().pop() ?? '',
+    source: last && (!c.survey || last.at >= c.survey.at) ? 'diagnosis' : (c.survey?.source ?? 'web'),
     surveyScores: c.survey?.scores ?? null,
-    aiScores: c.ai?.scores ?? null,
-    agentName: c.ai?.agentName ?? null,
-    evidence: c.ai?.evidence ?? null,
-    confidence: c.ai?.confidence ?? null,
+    aiScores: ai?.scores ?? null,
+    agentName: last?.name ?? null,
+    evidence: last?.evidence ?? null,
+    confidence: last?.confidence ?? null,
+    agents: agents.map((a) => ({ key: a.key, name: a.name, primary: a.primary, secondary: a.secondary, scores: a.scores, at: a.at, evidence: a.evidence, confidence: a.confidence })),
   }
 }
-/** dev: the signed-in dev user has one ready agent (the mock token's name) */
-const MOCK_AGENTS: Record<string, CardAgents> = { 'dev-user-id': { count: 1, ready: 1, names: ['쓰발이'] } }
+/** dev: the signed-in dev user has two ready agents (the mock token's name + one more) */
+const MOCK_AGENT_LIST: Record<string, { id: string; name: string }[]> = { 'dev-user-id': [{ id: 'dev-token-1', name: '쓰발이' }, { id: 'dev-token-2', name: 'CLI 봇' }] }
+const mockAgentKey = (name: string) => `name:${name.trim().toLowerCase()}`
+function mockAgents(memberId: string, c: MockCard): CardAgents {
+  const list = (MOCK_AGENT_LIST[memberId] ?? []).map((a) => ({ ...a, diagnosedAt: c.agents.find((d) => d.key === mockAgentKey(a.name))?.at ?? null }))
+  return { count: list.length, ready: list.length, names: list.map((a) => a.name), list }
+}
+/** dev: connections with a type and a public card (what SQL card__chemistry returns for the dev user) */
+const MOCK_CHEMISTRY: Record<string, ChemistryPerson[]> = {
+  'dev-user-id': [
+    { key: 'minji', name: '김민지', avatarUrl: null, primary: 'prototyper', secondary: null, relation: 'friend' },
+    { key: 'swift', name: 'Swift러버', avatarUrl: null, primary: 'grower', secondary: 'builder', relation: 'mutual' },
+    { key: 'nocode', name: '노코드요정', avatarUrl: null, primary: 'builder', secondary: null, relation: 'friend' },
+    { key: 'ops', name: '운영지킴이', avatarUrl: null, primary: 'maintainer', secondary: null, relation: 'follow' },
+    { key: 'clean', name: '정리왕', avatarUrl: null, primary: 'sweeper', secondary: 'maintainer', relation: 'invite' },
+    { key: 'proto2', name: '빠른손', avatarUrl: null, primary: 'prototyper', secondary: 'grower', relation: 'follow' },
+    { key: 'grow2', name: '지표덕후', avatarUrl: null, primary: 'grower', secondary: null, relation: 'follow' },
+    { key: 'build2', name: '배포요정', avatarUrl: null, primary: 'builder', secondary: 'sweeper', relation: 'invite' },
+  ],
+}
 function mockCards(): Map<string, MockCard> {
   if (!g.__aisubalCards) {
     const builder = scoreAnswers(['builder', 'builder', 'sweeper', 'builder', 'prototyper', 'sweeper', 'builder', 'builder', 'sweeper', 'grower'])!
     g.__aisubalCards = new Map([
-      ['dev-user-id', { settings: { isPublic: true, showAi: true, showSubs: true, agentTest: false, showEvidence: false }, survey: { ...builder, at: '2026-12-01T00:00:00Z', source: 'web' }, ai: null }],
-      ['member-1', { settings: { isPublic: true, showAi: true, showSubs: true, agentTest: false, showEvidence: false }, survey: null, ai: null }],
+      ['dev-user-id', { settings: { isPublic: true, agentTest: false, showEvidence: false }, survey: { ...builder, at: '2026-12-01T00:00:00Z', source: 'web' }, agents: [] }],
+      ['member-1', { settings: { isPublic: true, agentTest: false, showEvidence: false }, survey: null, agents: [] }],
     ])
   }
   return g.__aisubalCards
@@ -207,10 +275,9 @@ function mockCard(memberId: string): OwnerCard | null {
   if (!m) return null
   const c = mockCards().get(memberId) ?? NO_CARD()
   if (c.request && c.request.expiresAt <= new Date().toISOString()) c.request = null
-  const stack = mockCardStack(memberId)
-    .filter((i) => c.settings.showAi || (i.subscribed && c.settings.showSubs))
-    .map((i) => ({ label: i.label, subscribed: i.subscribed && c.settings.showSubs, plan: c.settings.showSubs ? i.plan ?? null : null }))
-  return { memberId, key: m.key, handle: m.handle, name: m.name, avatarUrl: null, archetype: mockArchetype(c), stack, settings: c.settings, referrals: memberId === 'dev-user-id' ? 2 : 0, channels: mockChannels(memberId), diagnosis: c.diagnosis ?? null, agents: MOCK_AGENTS[memberId] ?? { count: 0, ready: 0, names: [] }, request: c.request ?? null }
+  // t440u: always the AI list with plans
+  const stack = mockCardStack(memberId).map((i) => ({ label: i.label, subscribed: i.subscribed, plan: i.plan ?? null }))
+  return { memberId, key: m.key, handle: m.handle, name: m.name, avatarUrl: null, archetype: mockArchetype(c), stack, chemistry: MOCK_CHEMISTRY[memberId] ?? [], settings: c.settings, referrals: memberId === 'dev-user-id' ? 2 : 0, channels: mockChannels(memberId), diagnosis: c.diagnosis ?? null, agents: mockAgents(memberId, c), request: c.request ?? null }
 }
 const mockIdByKey = (key: string) => Object.entries(MOCK_MEMBERS).find(([id, m]) => m.key === key.toLowerCase() || id === key)?.[0] ?? null
 
@@ -221,7 +288,7 @@ export async function getPublicCard(key: string): Promise<PublicCard | null> {
     if (!c || !c.settings.isPublic) return null
     const { settings: _s, referrals: _r, channels: _c, diagnosis: _d, agents: _a, request: _q, ...pub } = c
     // the public card shows a diagnosis's evidence only when the owner turned it on (same rule as SQL card__arch)
-    const a = pub.archetype && !c.settings.showEvidence ? { ...pub.archetype, evidence: null, confidence: null } : pub.archetype
+    const a = pub.archetype && !c.settings.showEvidence ? { ...pub.archetype, evidence: null, confidence: null, agents: pub.archetype.agents.map((x) => ({ ...x, evidence: null, confidence: null })) } : pub.archetype
     return { ...pub, archetype: a }
   }
   const { data, error } = await createAnonClient().rpc('card_public', { p_key: key })
@@ -243,7 +310,7 @@ export async function setCardSettings(memberId: string, patch: Partial<CardSetti
     return mockCard(memberId)
   }
   const { data, error } = await (await sb()).rpc('card_settings_set', {
-    p_public: patch.isPublic ?? null, p_show_ai: patch.showAi ?? null, p_show_subs: patch.showSubs ?? null, p_agent_test: patch.agentTest ?? null,
+    p_public: patch.isPublic ?? null, p_show_ai: null, p_show_subs: null, p_agent_test: patch.agentTest ?? null,
     p_show_evidence: patch.showEvidence ?? null,
   })
   if (error) throw new Error(error.message)
@@ -302,8 +369,9 @@ export async function confirmDiagnosis(memberId: string, applyItems: boolean): P
     const cur = mockCards().get(memberId)
     const d = cur?.diagnosis
     if (!cur || !d) throw new Error('card_no_diagnosis')
-    const { items, createdAt: _c, ...rest } = d
-    mockCards().set(memberId, { ...cur, diagnosis: null, request: null, ai: { ...rest, at: new Date().toISOString() } })
+    const { items, createdAt: _c, agentName, ...rest } = d
+    const key = mockAgentKey(agentName)
+    mockCards().set(memberId, { ...cur, diagnosis: null, agents: [...cur.agents.filter((a) => a.key !== key), { ...rest, key, name: agentName, at: new Date().toISOString() }] })
     if (applyItems && items.length) mergeMockItems(memberId, items)
     return mockCard(memberId)
   }
@@ -323,16 +391,18 @@ export async function discardDiagnosis(memberId: string): Promise<OwnerCard | nu
   return parseOwnerCard(data)
 }
 
-/** A158: 내 에이전트에게 진단 요청 (needs a ready agent; SQL wakes those with a webhook) */
-export async function requestDiagnosis(memberId: string): Promise<OwnerCard | null> {
+/** A158/A162: 내 에이전트에게 요청 — all ready agents (null) or the picked ones (SQL wakes those with a webhook) */
+export async function requestDiagnosis(memberId: string, tokenIds: string[] | null = null): Promise<OwnerCard | null> {
   if (isMock()) {
-    if (!(MOCK_AGENTS[memberId]?.ready > 0)) throw new Error('card_no_agent')
+    const list = MOCK_AGENT_LIST[memberId] ?? []
+    if (!list.length) throw new Error('card_no_agent')
+    if (tokenIds && (!tokenIds.length || tokenIds.some((id) => !list.some((a) => a.id === id)))) throw new Error('card_bad_agents')
     const cur = mockCards().get(memberId) ?? NO_CARD()
     const now = Date.now()
-    mockCards().set(memberId, { ...cur, request: { requestedAt: new Date(now).toISOString(), expiresAt: new Date(now + 7 * 864e5).toISOString() } })
+    mockCards().set(memberId, { ...cur, request: { requestedAt: new Date(now).toISOString(), expiresAt: new Date(now + 7 * 864e5).toISOString(), tokenIds } })
     return mockCard(memberId)
   }
-  const { data, error } = await (await sb()).rpc('card_diagnosis_request')
+  const { data, error } = await (await sb()).rpc('card_diagnosis_request', { p_tokens: tokenIds })
   if (error) throw new Error(error.message)
   return parseOwnerCard(data)
 }
@@ -348,14 +418,14 @@ export async function cancelDiagnosisRequest(memberId: string): Promise<OwnerCar
   return parseOwnerCard(data)
 }
 
-/** A158 undo: take the agent's part out of the type (the survey part, if any, is then the whole result) */
-export async function removeAiPart(memberId: string): Promise<OwnerCard | null> {
+/** A158/A162 undo: take one agent's diagnosis out (agentKey null = all of them); the survey part stays */
+export async function removeAiPart(memberId: string, agentKey: string | null = null): Promise<OwnerCard | null> {
   if (isMock()) {
     const cur = mockCards().get(memberId)
-    if (cur) mockCards().set(memberId, { ...cur, ai: null })
+    if (cur) mockCards().set(memberId, { ...cur, agents: agentKey ? cur.agents.filter((a) => a.key !== agentKey) : [] })
     return mockCard(memberId)
   }
-  const { data, error } = await (await sb()).rpc('card_ai_remove')
+  const { data, error } = await (await sb()).rpc('card_ai_remove', { p_agent: agentKey })
   if (error) throw new Error(error.message)
   return parseOwnerCard(data)
 }
@@ -375,22 +445,39 @@ export function mockAgentSaveResult(memberId: string, answers: Archetype[]): Own
   mockCards().set(memberId, { ...c, survey: { ...r, at: new Date().toISOString(), source: 'agent' } })
   return mockCard(memberId)
 }
-/** same rule as SQL mcp_card_diagnosis_submit: applied at once while the member's request is open, else a draft */
-export function mockSubmitDiagnosis(memberId: string, d: DiagnosisInput, fallbackName: string): (OwnerCard & { applied: boolean; suggestedItems?: AiListItem[] }) | null {
+/** dev: which mock agent (token) an agentName stands for, so a local run can act as either of the two agents */
+export const mockAgentIdByName = (memberId: string, name: string | null | undefined) => (MOCK_AGENT_LIST[memberId] ?? []).find((a) => a.name === name)?.id
+/** same rule as SQL mcp_card_diagnosis_submit: applied at once when the owner asked this agent, else the draft */
+export function mockSubmitDiagnosis(memberId: string, d: DiagnosisInput, fallbackName: string, tokenId = 'dev-token-1'): (OwnerCard & { applied: boolean; suggestedItems?: AiListItem[] }) | null {
   const cur = mockCards().get(memberId) ?? NO_CARD()
   const agentName = d.agentName ?? fallbackName
-  const open = Boolean(cur.request && cur.request.expiresAt > new Date().toISOString())
-  if (open) {
-    mockCards().set(memberId, { ...cur, request: null, diagnosis: null, ai: { primary: d.primary, secondary: d.secondary, scores: d.scores, agentName, evidence: d.evidence, confidence: d.confidence, at: new Date().toISOString() } })
+  const tokenName = (MOCK_AGENT_LIST[memberId] ?? []).find((a) => a.id === tokenId)?.name ?? agentName
+  const key = mockAgentKey(tokenName)
+  const asked = mockAsked(cur, key, tokenId)
+  if (asked) {
+    const agents = [...cur.agents.filter((a) => a.key !== key), { primary: d.primary, secondary: d.secondary, scores: d.scores, key, name: agentName, evidence: d.evidence, confidence: d.confidence, at: new Date().toISOString() }]
+    const next = { ...cur, agents, diagnosis: null }
+    // the request closes once every asked agent has answered
+    const targets = (MOCK_AGENT_LIST[memberId] ?? []).filter((a) => !cur.request?.tokenIds || cur.request.tokenIds.includes(a.id))
+    if (targets.every((a) => !mockAsked(next, mockAgentKey(a.name), a.id))) next.request = null
+    mockCards().set(memberId, next)
   } else {
     mockCards().set(memberId, { ...cur, diagnosis: { ...d, agentName, createdAt: new Date().toISOString() } })
   }
   const c = mockCard(memberId)
-  return c && { ...c, applied: open, ...(open ? { suggestedItems: d.items } : {}) }
+  return c && { ...c, applied: asked, ...(asked ? { suggestedItems: d.items } : {}) }
+}
+function mockAsked(c: MockCard, key: string, tokenId: string): boolean {
+  const r = c.request
+  if (!r || r.expiresAt <= new Date().toISOString()) return false
+  if (r.tokenIds && !r.tokenIds.includes(tokenId)) return false
+  return !c.agents.some((a) => a.key === key && a.at >= r.requestedAt)
 }
 /** dev-rpc: what the owner asked of their agents */
-export function mockOwnerRequests(memberId: string) {
-  const r = mockCard(memberId)?.request ?? null
-  return { cardDiagnosis: r }
+export function mockOwnerRequests(memberId: string, tokenId = 'dev-token-1') {
+  const c = mockCards().get(memberId)
+  const name = (MOCK_AGENT_LIST[memberId] ?? []).find((x) => x.id === tokenId)?.name ?? ''
+  const r = c && mockAsked(c, mockAgentKey(name), tokenId) ? c.request! : null
+  return { cardDiagnosis: r && { requestedAt: r.requestedAt, expiresAt: r.expiresAt } }
 }
 export { mockSetItems, mockSetStack }

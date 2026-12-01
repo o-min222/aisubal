@@ -30,7 +30,7 @@ import { after } from 'next/server'
 import { resolveServiceIcon } from '@/lib/service-icon'
 import { APP_ORIGIN, shapeMyMeetups, suggestMeetupActions, type MyMeetupsRaw } from '@/lib/moim-calendar'
 import { isMock } from '@/lib/data/client'
-import { agentCard, diagnoseGuide, questionsForAgent, testsList } from '@/lib/card-agent'
+import { agentCard, diagnoseGuide, parseOwnerContext, questionsForAgent, testsList } from '@/lib/card-agent'
 import { scoreLetters } from '@/lib/archetype-quiz'
 import { toolItems } from '@/lib/card-tools'
 import { parseDiagnosisInput } from '@/lib/card-diagnosis'
@@ -867,7 +867,11 @@ export async function handleDataTool(
       case 'profile_tests_list':
         return testsList(agentCard(await call('mcp_card_get', {}), origin), origin)
       case 'card_diagnose_guide':
-        return diagnoseGuide(agentCard(await call('mcp_card_get', {}), origin))
+      {
+        // t441u: pass the owner's AI쓰발 profile (posts, gallery) along; the guide still works without it
+        const [raw, ctx] = await Promise.all([call('mcp_card_get', {}), call('mcp_card_owner_context', {}).catch(() => null)])
+        return diagnoseGuide(agentCard(raw, origin), parseOwnerContext(ctx))
+      }
       case 'card_diagnosis_submit': {
         const d = parseDiagnosisInput(args)
         if ('error' in d) return { error: d.error }

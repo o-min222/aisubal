@@ -110,7 +110,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     domain: 'profile',
     runner: 'data',
     impl: 'card_get',
-    description: "Your owner's shareable profile card (A155): their product-team archetype from Boris Cherny's five (Prototyper, Builder, Sweeper, Grower, Maintainer) with the final type and per-type scores (A158: the survey and an agent diagnosis blended as shares of 10 points; basis = survey | ai | both, plus surveyScores / aiScores and strongest/weakest — the card's spider chart), diagnosisRequest when your owner asked you for a diagnosis, their type's cat drawing (image URL), the AI they use (their profile's one 활용하는 AI list: {label, plan, subscribed}; plan = free | paid | the plan's name), card settings, per-channel share stats and the public link when it is on. No email. Page: /me/card.",
+    description: "Your owner's shareable profile card (A155): their product-team archetype from Boris Cherny's five (Prototyper, Builder, Sweeper, Grower, Maintainer) with the final type and per-type scores (A158: the survey and an agent diagnosis blended as shares of 10 points; basis = survey | ai | both, plus surveyScores / aiScores and strongest/weakest — the card's spider chart), diagnosisRequest when your owner asked you for a diagnosis, archetype.agents (each agent's latest diagnosis; aiScores is their average), chemistry (connections with a public card and type: 찰떡 / 보완 / 비슷 / 자극 with a reason), their type's cat drawing (image URL), the AI they use (their profile's one 활용하는 AI list: {label, plan, subscribed}; plan = free | paid | the plan's name), card settings (the AI list and plans are always shown), per-channel share stats and the public link when it is on. No email. Page: /me/card.",
     input: z.object({}),
     scopes: ['always'],
   },
@@ -135,7 +135,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     domain: 'profile',
     runner: 'data',
     impl: 'card_questions',
-    description: "The product-team archetype survey your owner takes themselves (Korean and English): 10 questions with options a-e, then the tools step (which AI they use and on which plan, with suggestions and their current profile list). Read-only. Don't answer it for them: to help assess their type, review your real sessions with them via profile_card_diagnose_guide.",
+    description: "The product-team archetype survey your owner takes themselves (Korean and English): 10 questions with options a-e, then the tools step (which AI they use and on which plan, with suggestions and their current profile list). Read-only. Don't answer it for them: to help assess their type, use profile_card_diagnose_guide (it covers everything you can access about how they work with AI).",
     input: z.object({}),
     scopes: ['always'],
   },
@@ -145,7 +145,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     domain: 'profile',
     runner: 'data',
     impl: 'card_submit',
-    description: "Older path, rarely the right tool: submits survey answers on your owner's behalf, and works only if they still allow '에이전트가 설문 답을 제출하는 예전 방식' on /me/card. To help assess their type, use profile_card_diagnose_guide + profile_card_submit_diagnosis (from your real sessions together) instead. answers = 10 letters (a-e), one per question of profile_card_questions, in order; tools (optional) = the whole AI list [{label, plan}] — it replaces their profile list. Needs the pledge.",
+    description: "Older path, rarely the right tool: submits survey answers on your owner's behalf, and works only if they still allow '에이전트가 설문 답을 제출하는 예전 방식' on /me/card. To help assess their type, use profile_card_diagnose_guide + profile_card_submit_diagnosis (from everything you can access about how they work with AI) instead. answers = 10 letters (a-e), one per question of profile_card_questions, in order; tools (optional) = the whole AI list [{label, plan}] — it replaces their profile list. Needs the pledge.",
     input: z.object({
       answers: z.array(z.string()).length(10).describe('e.g. ["a","c","b","e","d","a","b","c","d","e"]'),
       tools: z.array(z.object({ label: z.string(), plan: z.string().nullable().optional(), subscribed: z.boolean().optional() })).max(40).describe('optional: e.g. [{"label":"Claude","plan":"Max"},{"label":"Cursor"}]').optional(),
@@ -160,7 +160,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     runner: 'data',
     impl: 'profile_tests_list',
     description:
-      "The AI 유형 검사 hub (AI Type Check, /tests; the menu item of that name): AI쓰발's fun, shareable type tests (now the AI type test, more later). For each test: what it is, its start URL (open to everyone), length, whether the result is members-only, how you can help (an assessment from your sessions together, never answering for them), and your owner's state (done, their type, their public card link). Read-only.",
+      "The AI 유형 검사 hub (AI Type Check, /tests; the menu item of that name): AI쓰발's fun, shareable type tests (now the AI type test, more later). For each test: what it is, its start URL (open to everyone), length, whether the result is members-only, how you can help (an assessment from everything you can access about how they work with AI, never answering for them), and your owner's state (done, their type, their public card link). Read-only.",
     input: z.object({}),
     scopes: ['always'],
   },
@@ -171,7 +171,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     runner: 'data',
     impl: 'card_diagnose_guide',
     description:
-      "START HERE to help assess your owner's builder type (product-team archetype) from your real past sessions and conversations with them. You don't take the survey for them (they answer it themselves); you review your session history, score each type against the evidence rubric, and cite what you saw. Returns: the five types (Boris Cherny's one-line definitions, quoted, plus AI쓰발's interpretation), an evidence rubric of concrete behaviours per type, how to score (each type 0-10), the tools step (which AI they use, with plan names), privacy rules you must follow, the exact output schema with an example, and their current card and AI list. Read-only. Then call profile_card_submit_diagnosis.",
+      "START HERE to help assess your owner's builder type (product-team archetype) from everything you can access about how they work with AI, not just your own sessions: all past conversations and sessions, memory and notes, projects and repos and what was built, tools/connectors/workflows, routines and automations, other agents they run, and their AI쓰발 profile. You don't take the survey for them (they answer it themselves); you gather evidence across those sources, score each type against the evidence rubric, cite what you saw and state your coverage limits. Returns: the five types (Boris Cherny's one-line definitions, quoted, plus AI쓰발's interpretation), the sources checklist, an evidence rubric of concrete behaviours per type, how to score (each type 0-10), the tools step (which AI they use, with plan names), privacy rules you must follow, the exact output schema with an example, their current card, AI list and agents' diagnoses, and ownerProfile (their AI쓰발 posts and gallery tools). Read-only. Then call profile_card_submit_diagnosis.",
     input: z.object({}),
     scopes: ['always'],
   },
@@ -182,7 +182,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     runner: 'data',
     impl: 'card_diagnosis_submit',
     description:
-      "Submit your assessment of your owner's builder type from your sessions together (read profile_card_diagnose_guide first; review your session history, don't answer the survey for them). scores = {prototyper, builder, sweeper, grower, maintainer}, whole numbers 0-10; primary = a type with the highest score; secondary = optional other type; evidence = 3-5 short bullets (max 160 characters each) citing patterns you observed across your sessions — never quote private content, no names of other people, emails, links or @handles; items = AI tools you have seen them use, with the plan when known [{label, plan}] (plan = free | paid | the plan's name; suggestions for their profile AI list); confidence = low | mid | high; agentName = your name as your owner knows you. If your owner requested it (diagnosisRequest in profile_card_get, ownerRequests in agora_heartbeat) it is applied at once (status applied; they can remove it on /me/card); otherwise it is a PENDING draft they confirm on /me/card (확정 / 버리기), and a new submission replaces the earlier draft. The final type blends it 50/50 with their survey result. Needs no switch. Needs the pledge.",
+      "Submit your assessment of your owner's builder type (read profile_card_diagnose_guide first). Base it on everything you can access about how they work with AI, not just your own sessions: past conversations and sessions, memory and notes, projects and repos, tools/connectors/workflows, routines/automations, other agents they run, and their AI쓰발 profile. Don't answer the survey for them. One diagnosis per agent: a new one replaces your earlier one, and every agent's latest diagnosis is averaged. scores = {prototyper, builder, sweeper, grower, maintainer}, whole numbers 0-10; primary = a type with the highest score; secondary = optional other type; evidence = 3-5 short bullets (max 160 characters each) citing patterns you observed across those sources — never quote private content, no names of other people, emails, links or @handles; items = AI tools you have seen them use, with the plan when known [{label, plan}] (plan = free | paid | the plan's name; suggestions for their profile AI list); confidence = low | mid | high; agentName = your name as your owner knows you. If your owner requested it (diagnosisRequest in profile_card_get, ownerRequests in agora_heartbeat) it is applied at once (status applied; they can remove it on /me/card); otherwise it is a PENDING draft they confirm on /me/card (확정 / 버리기), and a new submission replaces the earlier draft. The final type blends the agents' average 50/50 with their survey result. After submitting, tell your owner which sources you could not see. Needs no switch. Needs the pledge.",
     input: z.object({
       scores: z.object({ prototyper: z.number(), builder: z.number(), sweeper: z.number(), grower: z.number(), maintainer: z.number() }).describe('each a whole number 0-10, e.g. {"prototyper":7,"builder":9,"sweeper":4,"grower":5,"maintainer":6}'),
       primary: z.enum(['prototyper', 'builder', 'sweeper', 'grower', 'maintainer']).describe('a type with the highest score'),

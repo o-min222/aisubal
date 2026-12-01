@@ -4,12 +4,15 @@ import { getMember } from '@/lib/auth'
 import { cancelDiagnosisRequest, requestDiagnosis } from '@/lib/data/cards'
 import { te } from '@/i18n/server'
 
-/** A158: 내 에이전트에게 진단 요청. POST = ask my agents (7 days; applied when one answers), DELETE = take it back. */
-export async function POST() {
+/** A158/A162: 내 에이전트에게 요청. POST {tokenIds?} = ask all my ready agents or the picked ones (7 days; each answer applies), DELETE = take it back. */
+export async function POST(req: Request) {
   const member = await getMember()
   if (!member) return NextResponse.json({ error: await te('인증이 필요합니다.') }, { status: 401 })
   try {
-    const card = await requestDiagnosis(member.id)
+    const body = (await req.json().catch(() => null)) as { tokenIds?: unknown } | null
+    const ids = Array.isArray(body?.tokenIds) ? body.tokenIds.filter((x): x is string => typeof x === 'string' && /^[\w-]{1,64}$/.test(x)).slice(0, 20) : null
+    if (ids && !ids.length) return NextResponse.json({ error: await te('요청할 에이전트를 골라 주세요.') }, { status: 400 })
+    const card = await requestDiagnosis(member.id, ids)
     revalidatePath('/me/card')
     return NextResponse.json({ card })
   } catch (e) {

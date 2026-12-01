@@ -131,11 +131,12 @@ describe('A156 mascots and write-ups', () => {
     expect(QUESTIONS).toHaveLength(10)
   })
   it('the share text is a plain function server pages can call (not from the client share module)', () => {
-    expect(read('src/components/card/card-share.tsx')).not.toMatch(/export function shareText/)
+    expect(read('src/components/card/share-button.tsx')).not.toMatch(/export function shareText/)
     expect(read('src/app/card/[key]/page.tsx')).toMatch(/from '@\/lib\/card-share-text'/)
   })
   it('share buttons: the four intents with ?ch= links, Kakao falls back without an app key', () => {
-    const s = read('src/components/card/card-share.tsx')
+    // A162: the sheet behind the one 공유하기 button
+    const s = read('src/components/card/share-button.tsx')
     for (const u of ['https://www.threads.net/intent/post', 'https://x.com/intent/post', 'https://www.linkedin.com/sharing/share-offsite/', 'https://www.facebook.com/sharer/sharer.php']) expect(s).toContain(u)
     expect(s).toMatch(/\?ch=\$\{ch\}/)
     expect(s).not.toMatch(/Kakao\.init|kakao_js|developers\.kakao/i)

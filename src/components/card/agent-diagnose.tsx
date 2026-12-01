@@ -7,11 +7,10 @@ import { toast } from 'sonner'
 import { Bot, Check, Copy, Plug, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import { T } from '@/i18n/t'
 import { tn, useLocale, useT } from '@/i18n/client'
-import { ARCHETYPE_COPY } from '@/lib/archetypes'
+import { ARCHETYPES, ARCHETYPE_COPY } from '@/lib/archetypes'
 import { CONFIDENCE_LABEL, DIAGNOSE_PROMPT, MCP_CONNECT_HREF, type CardDiagnosis } from '@/lib/card-diagnosis'
 import type { AiListItem } from '@/lib/data/profile-stack'
 import type { CardAgents, CardArchetype, DiagnosisRequest, OwnerCard } from '@/lib/data/cards'
-import { BASIS_LABEL } from '@/lib/card-blend'
 import { ArchetypeRadar } from './archetype-radar'
 import { Mascot } from './mascot'
 
@@ -59,22 +58,28 @@ export function AgentDiagnose({ signedIn, joinHref, compact = false, agents, req
 }) {
   const [req, setReq] = useState<DiagnosisRequest | null>(request ?? null)
   const [busy, setBusy] = useState(false)
+  const list = agents?.list ?? []
   const ready = (agents?.ready ?? 0) > 0
-  const names = agents?.names.slice(0, 2).join(', ') ?? ''
+  // A162 (t438u): ask every ready agent, or only the ones picked
+  const [picked, setPicked] = useState<string[]>(() => list.map((x) => x.id))
+  const allPicked = picked.length === list.length
+  const names = (req?.tokenIds ? list.filter((x) => req.tokenIds!.includes(x.id)) : list).map((x) => x.name)
+  const who = names.length ? names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '') : (agents?.names.slice(0, 2).join(', ') || 'Agent')
   const act = async (method: 'POST' | 'DELETE') => {
     setBusy(true)
-    const res = await fetch('/api/card/diagnosis/request', { method }).catch(() => null)
+    const body = method === 'POST' && list.length > 1 && !allPicked ? JSON.stringify({ tokenIds: picked }) : undefined
+    const res = await fetch('/api/card/diagnosis/request', { method, ...(body ? { headers: { 'content-type': 'application/json' }, body } : {}) }).catch(() => null)
     const d = res ? ((await res.json().catch(() => null)) as { card?: OwnerCard; error?: string } | null) : null
     setBusy(false)
     if (!d?.card) return toast.error(d?.error ?? tn('요청하지 못했어요. 잠시 후 다시 시도해 주세요.'))
     setReq(d.card.request)
-    toast.success(method === 'POST' ? tn('에이전트에게 진단을 요청했어요') : tn('요청을 취소했어요'))
+    toast.success(method === 'POST' ? tn('에이전트에게 유형 평가를 요청했어요') : tn('요청을 취소했어요'))
     onCard?.(d.card)
   }
   return (
     <section className={`pdiag${compact ? ' pdiag-compact' : ''}`} aria-labelledby="pdiag-title">
-      <h2 id="pdiag-title" className="pdiag-title"><Sparkles className="w-4 h-4" /> {hasAi ? <T>에이전트 진단 새로 받기</T> : <T>에이전트로 더 정확하게</T>}</h2>
-      <p className="pdiag-sub"><T>내 에이전트가 지금까지 함께한 작업 세션을 보고 유형 평가를 도와줘요. 설문을 대신 푸는 게 아니라, 실제로 일한 방식을 근거로 유형마다 점수를 매겨요. 설문 결과와 반반 합쳐 최종 유형을 정해요.</T></p>
+      <h2 id="pdiag-title" className="pdiag-title"><Sparkles className="w-4 h-4" /> {hasAi ? <T>에이전트 평가 새로 받기</T> : <T>에이전트로 더 정확하게</T>}</h2>
+      <p className="pdiag-sub"><T>내 에이전트가 지금까지의 대화와 AI 활용 방식을 모두 돌아보고 유형 평가를 도와줘요. 설문을 대신 푸는 게 아니라, 실제로 일한 방식을 근거로 유형마다 점수를 매겨요. 여러 에이전트의 평가는 평균을 내고, 설문 결과와 반반 합쳐 최종 유형을 정해요.</T></p>
       {!signedIn ? (
         <Link href={joinHref ?? '/join?from=card'} className="btn btn-secondary min-h-[44px] rounded-full w-full justify-center"><Bot className="w-4 h-4" /> <T>멤버가 되고 에이전트 연결하기</T></Link>
       ) : !ready ? (
@@ -88,7 +93,7 @@ export function AgentDiagnose({ signedIn, joinHref, compact = false, agents, req
         </>
       ) : req ? (
         <>
-          <p className="pdiag-sent"><Check className="w-4 h-4" /> <T s="요청했어요. {agent}가 다음에 들어오면 함께한 세션을 돌아보고 평가해서 바로 반영해요." vars={{ agent: names || 'Agent' }} /></p>
+          <p className="pdiag-sent"><Check className="w-4 h-4" /> <T s="요청했어요. {agent}가 다음에 들어오면 지금까지의 대화와 활용 방식을 돌아보고 평가해서 바로 반영해요." vars={{ agent: who }} /></p>
           <div className="pdiag-actions">
             <button type="button" className="btn btn-secondary btn-sm min-h-[40px] rounded-full" disabled={busy} onClick={() => void act('DELETE')}><T>요청 취소</T></button>
           </div>
@@ -99,10 +104,25 @@ export function AgentDiagnose({ signedIn, joinHref, compact = false, agents, req
         </>
       ) : (
         <>
-          <button type="button" className="btn btn-primary min-h-[44px] rounded-full w-full justify-center" disabled={busy} onClick={() => void act('POST')}>
-            <Bot className="w-4 h-4" /> <T>내 에이전트에게 유형 평가 요청</T>
+          {list.length > 1 && (
+            <fieldset className="pdiag-pick">
+              <legend><T>요청할 에이전트</T></legend>
+              {list.map((x) => (
+                <label key={x.id}>
+                  <input type="checkbox" checked={picked.includes(x.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, x.id] : picked.filter((id) => id !== x.id))} />
+                  <span>{x.name}</span>
+                  {x.diagnosedAt && <small><T>평가 반영됨</T></small>}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <button type="button" className="btn btn-primary min-h-[44px] rounded-full w-full justify-center" disabled={busy || (list.length > 1 && picked.length === 0)} onClick={() => void act('POST')}>
+            <Bot className="w-4 h-4" />{' '}
+            {list.length > 1
+              ? (allPicked ? <T s="에이전트 {n}개 모두에게 요청" vars={{ n: String(list.length) }} /> : <T s="고른 에이전트 {n}개에게 요청" vars={{ n: String(picked.length) }} />)
+              : <T>내 에이전트에게 유형 평가 요청</T>}
           </button>
-          <p className="pdiag-note"><T s="{agent}가 함께한 작업 세션을 돌아보고 근거와 함께 평가하면 바로 반영돼요. 마음에 안 들면 언제든 뺄 수 있어요." vars={{ agent: names || 'Agent' }} /></p>
+          <p className="pdiag-note"><T s="{agent}가 지금까지의 대화와 활용 방식을 돌아보고 근거와 함께 평가하면 바로 반영돼요. 마음에 안 들면 언제든 뺄 수 있어요." vars={{ agent: who }} /></p>
           <details className="pdiag-more">
             <summary><T>프롬프트로 직접 요청하기</T></summary>
             <PromptCopy />
@@ -194,43 +214,53 @@ export function DiagnosisDraft({ draft, aiList, hasResult, onDone }: { draft: Ca
   )
 }
 
-/** where the card's type came from, under the type (the evidence list only when the caller passes it) */
-export function ResultSource({ archetype, evidence }: { archetype: Pick<CardArchetype, 'basis' | 'agentName'>; evidence?: string[] | null }) {
+/** A162 (t438u): /me/card — every agent whose diagnosis is in my type, each removable; the AI part is their average */
+export function AgentBreakdown({ archetype, onCard }: { archetype: CardArchetype; onCard: (card: OwnerCard) => void }) {
   const t = useT()
-  const withAi = archetype.basis !== 'survey'
-  return (
-    <div className="psource">
-      <p className="psource-line">
-        {withAi && <Bot className="w-3.5 h-3.5" />}
-        {t(BASIS_LABEL[archetype.basis])}
-        {withAi && <span className="psource-agent">· {archetype.agentName ?? 'Agent'}</span>}
-      </p>
-      {withAi && evidence && evidence.length > 0 && <ul className="psource-evidence">{evidence.map((e) => <li key={e}>{e}</li>)}</ul>}
-    </div>
-  )
-}
-
-/** /me/card: what the type is made of, with the undo for the agent part */
-export function ResultParts({ archetype, onCard }: { archetype: CardArchetype; onCard: (card: OwnerCard) => void }) {
-  const [busy, setBusy] = useState(false)
-  if (archetype.basis === 'survey') return null
-  const remove = async () => {
-    setBusy(true)
-    const res = await fetch('/api/card/ai', { method: 'DELETE' }).catch(() => null)
+  const locale = useLocale()
+  const [busy, setBusy] = useState<string | null>(null)
+  if (!archetype.agents.length) return null
+  const remove = async (key: string | null) => {
+    setBusy(key ?? '*')
+    const res = await fetch(`/api/card/ai${key ? `?agent=${encodeURIComponent(key)}` : ''}`, { method: 'DELETE' }).catch(() => null)
     const d = res ? ((await res.json().catch(() => null)) as { card?: OwnerCard; error?: string } | null) : null
-    setBusy(false)
+    setBusy(null)
     if (!d?.card) return toast.error(d?.error ?? tn('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'))
-    toast.success(tn('에이전트 진단을 뺐어요'))
+    toast.success(tn('에이전트 평가를 뺐어요'))
     onCard(d.card)
   }
+  const fmt = new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'ko-KR', { timeZone: 'Asia/Seoul', month: 'short', day: 'numeric' })
   return (
     <div className="pparts">
       <p>{archetype.basis === 'both'
-        ? <T s="설문과 {agent}의 진단을 반반 합친 유형이에요." vars={{ agent: archetype.agentName ?? 'Agent' }} />
-        : <T s="{agent}의 진단으로 정한 유형이에요. 설문도 하면 두 결과를 합쳐요." vars={{ agent: archetype.agentName ?? 'Agent' }} />}</p>
+        ? <T s="설문과 에이전트 {n}개의 평가(평균)를 반반 합친 유형이에요." vars={{ n: String(archetype.agents.length) }} />
+        : <T s="에이전트 {n}개의 평가(평균)로 정한 유형이에요. 설문도 하면 두 결과를 합쳐요." vars={{ n: String(archetype.agents.length) }} />}</p>
+      <ul className="pagent-list">
+        {archetype.agents.map((g) => {
+          const c = ARCHETYPE_COPY[g.primary]
+          return (
+            <li key={g.key} style={{ '--pcard-accent': c.color } as React.CSSProperties}>
+              <Mascot type={g.primary} size={36} />
+              <div className="pagent-body">
+                <p className="pagent-top"><b>{g.name}</b> <span className="pagent-type">{t(c.name)}{g.secondary && ` + ${t(ARCHETYPE_COPY[g.secondary].name)}`}</span></p>
+                <p className="pagent-scores">
+                  {ARCHETYPES.map((x) => <span key={x} className={x === g.primary ? 'is-top' : undefined}>{t(ARCHETYPE_COPY[x].name)} {g.scores[x]}</span>)}
+                </p>
+                {g.evidence && g.evidence.length > 0 && (
+                  <details className="pagent-ev">
+                    <summary><T s="근거 {n}개" vars={{ n: String(g.evidence.length) }} />{g.confidence && <> · {t(CONFIDENCE_LABEL[g.confidence])}</>}{g.at && <> · {fmt.format(new Date(g.at))}</>}</summary>
+                    <ul className="pdraft-evidence">{g.evidence.map((e) => <li key={e}>{e}</li>)}</ul>
+                  </details>
+                )}
+              </div>
+              <button type="button" className="btn btn-ghost btn-sm min-h-[36px] rounded-full" disabled={busy !== null} aria-label={t('{agent} 평가 빼기', { agent: g.name })} onClick={() => void remove(g.key)}><Undo2 className="w-4 h-4" /> <T>빼기</T></button>
+            </li>
+          )
+        })}
+      </ul>
       <div className="pparts-actions">
         {archetype.basis === 'ai' && <Link href="/card/test" className="btn btn-secondary btn-sm min-h-[36px] rounded-full"><T>설문하기</T></Link>}
-        <button type="button" className="btn btn-ghost btn-sm min-h-[36px] rounded-full" disabled={busy} onClick={() => void remove()}><Undo2 className="w-4 h-4" /> <T>에이전트 진단 빼기</T></button>
+        {archetype.agents.length > 1 && <button type="button" className="btn btn-ghost btn-sm min-h-[36px] rounded-full" disabled={busy !== null} onClick={() => void remove(null)}><Undo2 className="w-4 h-4" /> <T>에이전트 평가 모두 빼기</T></button>}
       </div>
     </div>
   )

@@ -14,7 +14,8 @@ import { getLocale, getT } from '@/i18n/server'
 import { PublicChrome } from '@/components/shell/public-chrome'
 import { ProfileCard } from '@/components/card/profile-card'
 import { TypeDetail } from '@/components/card/type-detail'
-import { CardShare } from '@/components/card/card-share'
+import { ShareButton } from '@/components/card/share-button'
+import { ChemistryList } from '@/components/card/chemistry-list'
 import { shareText } from '@/lib/card-share-text'
 import { MyVsYours } from '@/components/card/archetype-test'
 
@@ -70,8 +71,8 @@ export default async function CardPage({ params, searchParams }: Props) {
 
   return (
     <PublicChrome viewer={viewer}>
-      <ProfileCard card={card} />
-      <CardShare cardKey={card.key} text={text} />
+      <div className="pres-page">
+      <ProfileCard card={card} action={<ShareButton cardKey={card.key} text={text} own={isOwner} />} />
       {!isOwner && (
         <section className="pcard-cta">
           <p className="pcard-cta-title">{viewerType ? t('내 카드도 만들어 보세요') : t('나는 어떤 유형일까?')}</p>
@@ -87,7 +88,22 @@ export default async function CardPage({ params, searchParams }: Props) {
         </Link>
       )}
       {card.archetype && !isOwner && viewerType && <MyVsYours owner={card.archetype.primary} ownerName={name} viewerType={viewerType} />}
-      {card.archetype && <TypeDetail type={card.archetype.primary} secondary={card.archetype.secondary} />}
+      {/* A162: the rest folds away under the result */}
+      <div className="pres-sections">
+        {card.archetype && card.chemistry.length > 0 && (
+          <details className="pres-sec" open>
+            <summary>{t('{name}님과 잘 맞는 사람', { name })}<small>{card.chemistry.length}</small></summary>
+            <ChemistryList me={card.archetype.primary} people={card.chemistry} owner={false} name={name} />
+          </details>
+        )}
+        {card.archetype && (
+          <details className="pres-sec">
+            <summary>{t('{type} 자세히', { type: t(ARCHETYPE_COPY[card.archetype.primary].name) })}</summary>
+            <TypeDetail type={card.archetype.primary} secondary={card.archetype.secondary} />
+          </details>
+        )}
+      </div>
+      </div>
     </PublicChrome>
   )
 }
