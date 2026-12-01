@@ -1,6 +1,6 @@
 import { createAnonClient } from '@/lib/supabase/anon'
-import { ARCHETYPES, isArchetype, scoreAnswers, type Archetype, type Scores } from '@/lib/archetypes'
-import { mockCardStack, mockSetStack } from './profile-stack'
+import { ARCHETYPES, cardChannel, isArchetype, scoreAnswers, type Archetype, type CardChannel, type Scores } from '@/lib/archetypes'
+import { mockCardStack, mockSetItems, mockSetStack, type AiListItem } from './profile-stack'
 import { sb, isMock } from './client'
 
 /**
@@ -15,15 +15,36 @@ export type PublicCard = {
   name: string | null
   avatarUrl: string | null
   archetype: CardArchetype | null
-  /** 사용 (활용하는 AI) */
-  ai: string[]
-  /** 구독 */
-  subs: string[]
+  /** the profile's 활용하는 AI list (members-visible items); subscribed = 구독 중, shown only when the owner shows it */
+  stack: AiListItem[]
 }
 export type CardSettings = { isPublic: boolean; showAi: boolean; showSubs: boolean; agentTest: boolean }
-export type OwnerCard = PublicCard & { settings: CardSettings; referrals: number }
+export type ChannelStat = { channel: CardChannel; visits: number; signups: number }
+export type OwnerCard = PublicCard & { settings: CardSettings; referrals: number; channels: ChannelStat[] }
+
+function parseChannels(v: unknown): ChannelStat[] {
+  if (!Array.isArray(v)) return []
+  return v.flatMap((x) => {
+    const r = x as Record<string, unknown> | null
+    const channel = cardChannel(r?.channel)
+    return channel ? [{ channel, visits: Number(r?.visits) || 0, signups: Number(r?.signups) || 0 }] : []
+  })
+}
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+/** 0171 'stack' items; an older row shape (ai / subs label lists) still parses */
+function parseStack(c: Record<string, unknown>): AiListItem[] {
+  if (Array.isArray(c.stack)) {
+    return c.stack.flatMap((x) => {
+      const r = x as Record<string, unknown> | null
+      return r && typeof r.label === 'string' && r.label ? [{ label: r.label, subscribed: r.subscribed === true }] : []
+    })
+  }
+  const subs = strings(c.subs)
+  const ai = strings(c.ai)
+  const seen = new Set(ai.map((x) => x.toLowerCase()))
+  return [...ai.map((label) => ({ label, subscribed: subs.some((x) => x.toLowerCase() === label.toLowerCase()) })), ...subs.filter((x) => !seen.has(x.toLowerCase())).map((label) => ({ label, subscribed: true }))]
+}
 
 function parseArchetype(v: unknown): CardArchetype | null {
   const a = v as Record<string, unknown> | null
@@ -43,8 +64,7 @@ export function parseCard(v: unknown): PublicCard | null {
     name: typeof c.name === 'string' && c.name ? c.name : null,
     avatarUrl: typeof c.avatarUrl === 'string' && c.avatarUrl ? c.avatarUrl : null,
     archetype: parseArchetype(c.archetype),
-    ai: strings(c.ai),
-    subs: strings(c.subs),
+    stack: parseStack(c),
   }
 }
 
@@ -56,12 +76,25 @@ export function parseOwnerCard(v: unknown): OwnerCard | null {
     ...card,
     settings: { isPublic: s.isPublic === true, showAi: s.showAi !== false, showSubs: s.showSubs !== false, agentTest: s.agentTest === true },
     referrals: Number((v as Record<string, unknown>).referrals) || 0,
+    channels: parseChannels((v as Record<string, unknown>).channels),
   }
 }
 
 // ---- local mock (DEV_BYPASS_AUTH) ----
 type MockCard = { settings: CardSettings; archetype: CardArchetype | null }
-const g = globalThis as unknown as { __aisubalCards?: Map<string, MockCard> }
+const g = globalThis as unknown as { __aisubalCards?: Map<string, MockCard>; __aisubalCardVisits?: Map<string, number> }
+const mockVisits = () => (g.__aisubalCardVisits ??= new Map([['dev-user-id:threads', 12], ['dev-user-id:x', 5], ['dev-user-id:direct', 3]]))
+function mockChannels(memberId: string): ChannelStat[] {
+  const signups: Partial<Record<CardChannel, number>> = memberId === 'dev-user-id' ? { threads: 1, direct: 1 } : {}
+  const out = new Map<CardChannel, ChannelStat>()
+  for (const [k, n] of mockVisits()) {
+    const [id, ch] = k.split(':')
+    const channel = cardChannel(ch)
+    if (id === memberId && channel) out.set(channel, { channel, visits: n, signups: 0 })
+  }
+  for (const [ch, n] of Object.entries(signups) as [CardChannel, number][]) out.set(ch, { channel: ch, visits: out.get(ch)?.visits ?? 0, signups: n })
+  return [...out.values()].sort((a, b) => b.visits - a.visits || b.signups - a.signups)
+}
 const MOCK_MEMBERS: Record<string, { key: string; handle: string | null; name: string }> = {
   'dev-user-id': { key: 'dev', handle: 'dev', name: '개발자' },
   'member-1': { key: 'member-1', handle: null, name: '김민지' },
@@ -80,8 +113,10 @@ function mockCard(memberId: string): OwnerCard | null {
   const m = MOCK_MEMBERS[memberId]
   if (!m) return null
   const c = mockCards().get(memberId) ?? { settings: { isPublic: false, showAi: true, showSubs: true, agentTest: false }, archetype: null }
-  const st = mockCardStack(memberId)
-  return { memberId, key: m.key, handle: m.handle, name: m.name, avatarUrl: null, archetype: c.archetype, ai: c.settings.showAi ? st.ai : [], subs: c.settings.showSubs ? st.subs : [], settings: c.settings, referrals: memberId === 'dev-user-id' ? 2 : 0 }
+  const stack = mockCardStack(memberId)
+    .filter((i) => c.settings.showAi || (i.subscribed && c.settings.showSubs))
+    .map((i) => ({ label: i.label, subscribed: i.subscribed && c.settings.showSubs }))
+  return { memberId, key: m.key, handle: m.handle, name: m.name, avatarUrl: null, archetype: c.archetype, stack, settings: c.settings, referrals: memberId === 'dev-user-id' ? 2 : 0, channels: mockChannels(memberId) }
 }
 const mockIdByKey = (key: string) => Object.entries(MOCK_MEMBERS).find(([id, m]) => m.key === key.toLowerCase() || id === key)?.[0] ?? null
 
@@ -90,7 +125,7 @@ export async function getPublicCard(key: string): Promise<PublicCard | null> {
     const id = mockIdByKey(key)
     const c = id ? mockCard(id) : null
     if (!c || !c.settings.isPublic) return null
-    const { settings: _s, referrals: _r, ...pub } = c
+    const { settings: _s, referrals: _r, channels: _c, ...pub } = c
     return pub
   }
   const { data, error } = await createAnonClient().rpc('card_public', { p_key: key })
@@ -132,6 +167,38 @@ export async function saveCardResult(memberId: string, answers: Archetype[]): Pr
   return parseOwnerCard(data)
 }
 
+/** the survey's tools answer → my profile 활용하는 AI list (one list, per-item 구독; kept names keep their settings) */
+export async function setMyAiList(memberId: string, items: AiListItem[]): Promise<OwnerCard | null> {
+  if (isMock()) {
+    mockSetItems(memberId, items)
+    return mockCard(memberId)
+  }
+  const { data, error } = await (await sb()).rpc('profile_stack_items_set', { p_items: items })
+  if (error) throw new Error(error.message)
+  return parseOwnerCard(data)
+}
+
+/** after joining: a survey taken signed-out with the same email (waitlist) becomes my result + AI lists */
+export async function claimWaitlistQuiz(memberId: string): Promise<OwnerCard | null> {
+  if (isMock()) return mockCard(memberId)
+  const { data, error } = await (await sb()).rpc('card_claim_waitlist')
+  if (error) throw new Error(error.message)
+  return parseOwnerCard(data)
+}
+
+/** one view of a public card (the caller skips crawlers; SQL skips the owner and private cards) */
+export async function recordCardVisit(key: string, channel: CardChannel | null): Promise<void> {
+  if (isMock()) {
+    const id = mockIdByKey(key)
+    if (!id) return
+    const k = `${id}:${channel && channel !== 'direct' ? channel : 'direct'}`
+    mockVisits().set(k, (mockVisits().get(k) ?? 0) + 1)
+    return
+  }
+  // through the viewer's session (anon when signed out) so the owner's own views are not counted
+  await (await sb()).rpc('card_visit', { p_key: key, p_channel: channel })
+}
+
 /** dev-rpc (MCP mock) helpers */
 export const mockCardFor = mockCard
 export function mockAgentSaveResult(memberId: string, answers: Archetype[]): OwnerCard | null {
@@ -142,4 +209,4 @@ export function mockAgentSaveResult(memberId: string, answers: Archetype[]): Own
   mockCards().set(memberId, { ...c, archetype: { ...r, updatedAt: new Date().toISOString() } })
   return mockCard(memberId)
 }
-export { mockSetStack }
+export { mockSetItems, mockSetStack }

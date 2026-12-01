@@ -54,7 +54,7 @@ export function mockWaitlistForAgents(status: string, limit: number, offset: num
   }
 }
 
-export async function joinWaitlist(input: { email: string; expectation: string; aiExperience: string; reason?: string | null; source?: string | null; locale?: string | null; client?: string | null; ref?: string | null; archetype?: string | null }): Promise<{ waiting: number }> {
+export async function joinWaitlist(input: { email: string; expectation: string; aiExperience: string; reason?: string | null; source?: string | null; locale?: string | null; client?: string | null; ref?: string | null; archetype?: string | null; channel?: string | null; quiz?: { answers: string[]; use: string[]; subscribe: string[] } | null }): Promise<{ waiting: number }> {
   if (isMock()) {
     const st = mock()
     const email = input.email.trim().toLowerCase()
@@ -66,7 +66,7 @@ export async function joinWaitlist(input: { email: string; expectation: string; 
   const supabase = await sb()
   const { data, error } = await supabase.rpc('waitlist_join', {
     p_email: input.email, p_expectation: input.expectation, p_ai_experience: input.aiExperience, p_reason: input.reason ?? null, p_source: input.source ?? null, p_locale: input.locale ?? null, p_client: input.client ?? null,
-    p_ref: input.ref ?? null, p_archetype: input.archetype ?? null,
+    p_ref: input.ref ?? null, p_archetype: input.archetype ?? null, p_channel: input.channel ?? null, p_quiz: input.quiz ?? null,
   })
   if (error) throw new JoinError(error.message)
   return { waiting: Number((data as { waiting?: number } | null)?.waiting ?? 0) }

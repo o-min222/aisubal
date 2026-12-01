@@ -24,7 +24,7 @@ describe('A94 · touch drag and drop instead of arrows', () => {
 
   it('every chip row in the editor sorts (AI, 구독, 스킬, SNS) and none has arrow buttons', () => {
     const ed = read('src/components/profile/profile-card-editor.tsx')
-    for (const l of ['pe-ai', 'pe-subs', 'pe-skills', 'pe-links']) expect(ed).toContain(`useDragSort('${l}'`)
+    for (const l of ['pe-ai', 'pe-skills', 'pe-links']) expect(ed).toContain(`useDragSort('${l}'`)
     expect(ed).not.toMatch(/ChevronLeft|pe-chip-move/)
     expect(ed).toContain("key={`${l.kind}-${l.url}`}") // stable keys: the lifted node survives reorders
     const tools = read('src/components/profile/my-tools-list.tsx')

@@ -1,14 +1,15 @@
 /**
- * Profile "stack" shown on the unified profile card: 활용하는 AI, 구독 중인 서비스,
- * 스킬·플러그인·MCP, and 내 에이전트. Pure (no IO) so it is unit-tested.
+ * Profile "stack" shown on the unified profile card: 활용하는 AI (one list; each item can be marked
+ * 구독 중 — A156 merged the old 구독 중인 서비스 list into it), 스킬·플러그인·MCP, and 내 에이전트.
+ * Pure (no IO) so it is unit-tested.
  */
 import type { LinkVisibility } from '@/lib/profile-rules'
 import type { ToolboxType } from '@/lib/supabase/types'
 import { msg } from '@/i18n/translate'
 
-export type StackGroup = 'ai' | 'subs' | 'skills'
+export type StackGroup = 'ai' | 'skills'
 export type StackEntryRef = { id: string; slug: string; name: string; iconUrl: string | null; type?: ToolboxType | string }
-export type StackItem = { label: string; entry: StackEntryRef | null; /** owner only: per-chip lock (null = follow the group) */ visibility?: LinkVisibility | null }
+export type StackItem = { label: string; entry: StackEntryRef | null; /** owner only: per-chip lock (null = follow the group) */ visibility?: LinkVisibility | null; /** ai: 구독 중 (a paid plan) */ subscribed?: boolean }
 /** null = hidden from this viewer */
 export type StackGroupData = { visibility: LinkVisibility | null; items: StackItem[] } | null
 
@@ -33,6 +34,9 @@ export type AgentConnection = { tokenId: string; lastActiveAt: string | null; ac
 export type MemberAgent = { id: string; name: string; platform: AgentPlatform; model: string; role: string; url: string; visibility: LinkVisibility | null; connected: AgentConnection | null }
 
 export const STACK_LIMIT = 20
+/** the merged AI list (use + subscriptions) holds up to 40 */
+export const AI_LIMIT = 40
+export const stackLimit = (g: StackGroup) => (g === 'ai' ? AI_LIMIT : STACK_LIMIT)
 
 /** Quick picks for the pickers (free text is always allowed too). */
 export const AI_SUGGESTIONS = ['Claude', 'ChatGPT', 'Gemini', 'Grok', 'Cursor', 'Perplexity', 'GitHub Copilot', 'Claude Code', 'Codex', 'Midjourney', 'NotebookLM', 'v0']
@@ -50,6 +54,10 @@ export const SUB_SUGGESTIONS = [
   'Devin Pro', 'Devin Max',
   'ZCRE (지크)',
 ] as const
+/** A156: picking a paid plan from the list marks the item 구독 중 right away */
+export const isPaidPlan = (label: string) => (SUB_SUGGESTIONS as readonly string[]).some((x) => x.toLowerCase() === label.trim().toLowerCase())
+/** the one AI picker: tools first, then paid plans */
+export const AI_LIST_SUGGESTIONS: readonly string[] = [...AI_SUGGESTIONS, ...SUB_SUGGESTIONS]
 
 
 /**
@@ -105,17 +113,20 @@ export const SKILL_TYPES: ReadonlyArray<string> = ['agent_skill', 'mcp_server', 
 
 export const STACK_GROUP_LABEL: Record<StackGroup, string> = {
   ai: msg('활용하는 AI'),
-  subs: msg('구독 중인 서비스'),
   skills: msg('스킬·플러그인·MCP'),
 }
 
-/** Clean + de-duplicate one group's items (case/space-insensitive), cap at the limit; chips always follow the group's visibility. */
+/**
+ * Clean + de-duplicate one group's items (case/space-insensitive), cap at the limit.
+ * A41 dropped the per-chip visibility UI; A156 keeps a lock the item already has (the AI-list merge set one
+ * where the old subscription list was stricter), so a save never makes an item more visible.
+ */
 export function cleanStackItems(
-  items: Array<{ label: string; entryId?: string | null; visibility?: unknown }>,
+  items: Array<{ label: string; entryId?: string | null; visibility?: unknown; subscribed?: unknown }>,
   limit = STACK_LIMIT,
-): Array<{ label: string; entryId: string | null; visibility: LinkVisibility | null }> {
+): Array<{ label: string; entryId: string | null; visibility: LinkVisibility | null; subscribed: boolean }> {
   const seen = new Set<string>()
-  const out: Array<{ label: string; entryId: string | null; visibility: LinkVisibility | null }> = []
+  const out: Array<{ label: string; entryId: string | null; visibility: LinkVisibility | null; subscribed: boolean }> = []
   for (const it of items) {
     const label = (it.label || '').replace(/\s+/g, ' ').trim().slice(0, 60)
     if (!label) continue
@@ -123,8 +134,8 @@ export function cleanStackItems(
     if (seen.has(key) || seen.has(`t:${stackNorm(label)}`)) continue
     seen.add(key)
     seen.add(`t:${stackNorm(label)}`)
-    // A41: no per-chip visibility any more; every chip follows its group's setting
-    out.push({ label, entryId: it.entryId || null, visibility: null })
+    const visibility = it.visibility === 'friends' || it.visibility === 'private' ? it.visibility : null
+    out.push({ label, entryId: it.entryId || null, visibility, subscribed: it.subscribed === true })
     if (out.length >= limit) break
   }
   return out

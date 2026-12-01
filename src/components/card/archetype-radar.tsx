@@ -32,7 +32,7 @@ export function ArchetypeRadar({ scores, accent, compact = false }: { scores: Sc
         {ARCHETYPES.map((a, i) => {
           const p = axisPoint(i, cx, cy, r + 18)
           const anchor = Math.abs(p.x - cx) < 4 ? 'middle' : p.x > cx ? 'start' : 'end'
-          const strong = s.strongest.includes(a)
+          const strong = s.max > s.min && s.strongest.includes(a)
           return (
             <text key={a} x={p.x} y={i === 0 ? p.y - 2 : p.y + 4} textAnchor={anchor} className={`pradar-label${strong ? ' is-strong' : ''}`}>
               {name(a)} <tspan className="pradar-score">{scores[a] ?? 0}</tspan>
@@ -41,11 +41,13 @@ export function ArchetypeRadar({ scores, accent, compact = false }: { scores: Sc
         })}
       </svg>
       <figcaption className="pradar-caption">
-        {t('가장 강한 성향: {strong} ({max}/{total}) · 가장 약한 성향: {weak} ({min}/{total})', {
-          strong: s.strongest.map(name).join(', '),
-          weak: s.weakest.map(name).join(', '),
-          max: String(s.max), min: String(s.min), total: String(s.total),
-        })}
+        {s.max === s.min
+          ? t('다섯 성향이 고르게 나왔어요 (모두 {max}/{total})', { max: String(s.max), total: String(s.total) })
+          : t('가장 강한 성향: {strong} ({max}/{total}) · 가장 약한 성향: {weak} ({min}/{total})', {
+              strong: s.strongest.map(name).join(', '),
+              weak: s.weakest.map(name).join(', '),
+              max: String(s.max), min: String(s.min), total: String(s.total),
+            })}
       </figcaption>
     </figure>
   )

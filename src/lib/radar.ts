@@ -1,4 +1,4 @@
-import { ARCHETYPES, QUESTIONS, type Archetype, type Scores } from '@/lib/archetypes'
+import { ARCHETYPES, QUESTION_COUNT, type Archetype, type Scores } from '@/lib/archetypes'
 
 /**
  * A155 radar: the five archetype scores on five axes (Prototyper at the top, clockwise in Boris
@@ -35,5 +35,5 @@ export function strengths(scores: Scores): { strongest: Archetype[]; weakest: Ar
   const vals = ARCHETYPES.map((a) => scores[a] ?? 0)
   const max = Math.max(...vals)
   const min = Math.min(...vals)
-  return { strongest: ARCHETYPES.filter((a) => (scores[a] ?? 0) === max), weakest: ARCHETYPES.filter((a) => (scores[a] ?? 0) === min), max, min, total: QUESTIONS.length }
+  return { strongest: ARCHETYPES.filter((a) => (scores[a] ?? 0) === max), weakest: ARCHETYPES.filter((a) => (scores[a] ?? 0) === min), max, min, total: QUESTION_COUNT }
 }

@@ -3,18 +3,31 @@
 import { ExternalLink } from 'lucide-react'
 import { T } from '@/i18n/t'
 import { useT } from '@/i18n/client'
-import { ARCHETYPE_COPY, ARCHETYPE_SOURCE, BORIS_DEFINITION, BORIS_STAGES, COMPAT, STAGE_LABEL, type Archetype, type Scores } from '@/lib/archetypes'
+import { ARCHETYPES, ARCHETYPE_COPY, ARCHETYPE_SOURCE, BORIS_DEFINITION, BORIS_STAGES, COMPAT, STAGE_LABEL, type Archetype, type Scores, type Stage } from '@/lib/archetypes'
+import { ARCHETYPE_PROFILE } from '@/lib/archetype-profiles'
+import { MASCOT, Mascot } from './mascot'
 import { ArchetypeRadar } from './archetype-radar'
 
-/** A155: what a type means. Boris Cherny's line is quoted as-is and linked; everything else is labelled as ours. */
+/**
+ * A155/A156: what a type means. Boris Cherny's line is quoted as-is and linked; everything else (mascot, write-up,
+ * stages in detail, working with each type, growth tips, compatibility) is labelled AI쓰발 해석.
+ */
 /** scores: draw the radar here (the test result page; the card pages draw it on the card itself) */
 export function TypeDetail({ type, secondary = null, scores = null }: { type: Archetype; secondary?: Archetype | null; scores?: Scores | null }) {
   const t = useT()
   const c = ARCHETYPE_COPY[type]
   const m = COMPAT[type]
+  const p = ARCHETYPE_PROFILE[type]
+  const mascot = MASCOT[type]
+  // the other four first (best match, complement, then the rest), the same type last
+  const others = [m.best, m.complement, ...ARCHETYPES.filter((x) => x !== type && x !== m.best && x !== m.complement), type]
   return (
     <div className="ptype" style={{ '--pcard-accent': c.color } as React.CSSProperties}>
       <section className="ptype-block">
+        <div className="ptype-mascot">
+          <Mascot type={type} size={112} title={t(mascot.name)} />
+          <p><b>{t(mascot.name)}</b> <span className="ptype-en">{mascot.en}</span><br /><span>{t(mascot.line)}</span></p>
+        </div>
         <h2 className="ptype-title"><span className="pcard-dot" />{t(c.name)} {t(c.name) !== c.en && <span className="ptype-en">{c.en}</span>}</h2>
         <p className="ptype-identity">{t(c.identity)}</p>
         {scores && <ArchetypeRadar scores={scores} accent={c.color} />}
@@ -35,13 +48,40 @@ export function TypeDetail({ type, secondary = null, scores = null }: { type: Ar
         </a>
       </section>
 
+      <section className="ptype-block ptype-profile">
+        <h3 className="pcard-label"><T>이 유형을 더 깊이</T> <span className="ptype-ours"><T>AI쓰발 해석</T></span></h3>
+        <h4><T>생각하고 일하는 방식</T></h4>
+        <p>{t(p.mind)}</p>
+        <h4><T>강점</T></h4>
+        <ul>{p.strengths.map((x) => <li key={x}>{t(x)}</li>)}</ul>
+        <h4><T>놓치기 쉬운 것</T></h4>
+        <ul>{p.blindSpots.map((x) => <li key={x}>{t(x)}</li>)}</ul>
+        <h4><T>제품 단계별로</T></h4>
+        <dl className="ptype-stage-list">
+          {(['pre_pmf', 'growing', 'strong_pmf'] as Stage[]).map((st) => (
+            <div key={st}><dt>{t(STAGE_LABEL[st])}</dt><dd>{t(p.stages[st])}</dd></div>
+          ))}
+        </dl>
+        <h4><T>다른 유형과 함께 일할 때</T></h4>
+        <ul className="ptype-with">
+          {others.map((o) => (
+            <li key={o}>
+              <b><span className="pcard-match-dot" style={{ background: ARCHETYPE_COPY[o].color }} />{o === type ? t('같은 {type}끼리', { type: t(ARCHETYPE_COPY[o].name) }) : t(ARCHETYPE_COPY[o].name)}</b>
+              <p>{t(p.withTypes[o])}</p>
+            </li>
+          ))}
+        </ul>
+        <h4><T>성장 팁</T></h4>
+        <ol>{p.growth.map((x) => <li key={x}>{t(x)}</li>)}</ol>
+      </section>
+
       <section className="ptype-block">
         <h3 className="pcard-label"><T>잘 맞는 사람</T> <span className="ptype-ours"><T>AI쓰발 해석</T></span></h3>
         <ul className="ptype-matches">
           <li><b><span className="pcard-match-dot" style={{ background: ARCHETYPE_COPY[m.best].color }} />{t(ARCHETYPE_COPY[m.best].name)}</b> · <T>찰떡 파트너</T><p>{t(m.bestWhy)}</p></li>
           <li><b><span className="pcard-match-dot" style={{ background: ARCHETYPE_COPY[m.complement].color }} />{t(ARCHETYPE_COPY[m.complement].name)}</b> · <T>보완 관계</T><p>{t(m.complementWhy)}</p></li>
         </ul>
-        <p className="ptype-disclaimer"><T>유형 이름과 정의는 Boris Cherny의 글에서 왔고, 질문·설명·궁합은 AI쓰발이 그 글을 바탕으로 만든 해석이에요.</T></p>
+        <p className="ptype-disclaimer"><T>유형 이름, 한 줄 정의, 단계별 구성은 Boris Cherny의 글에서 왔어요. 캐릭터, 질문, 설명, 궁합, 성장 팁은 AI쓰발이 그 글을 바탕으로 만든 해석이에요.</T></p>
       </section>
     </div>
   )

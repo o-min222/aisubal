@@ -8,7 +8,7 @@ import { T } from '@/i18n/t'
 import { ServiceIcon } from '@/components/service-chip'
 import { tx } from '@/i18n/client'
 
-export type Item = { label: string; entryId: string | null; iconUrl?: string | null; slug?: string; visibility?: LinkVisibility | null; /** skills: a '사용 중' catalog tool (tool_users), not free text */ used?: boolean }
+export type Item = { label: string; entryId: string | null; iconUrl?: string | null; slug?: string; visibility?: LinkVisibility | null; /** skills: a '사용 중' catalog tool (tool_users), not free text */ used?: boolean; /** ai: 구독 중 */ subscribed?: boolean }
 type CatalogHit = { id: string; slug: string; name: string; icon_url: string | null; type: string }
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '')
@@ -112,8 +112,8 @@ export function Picker({ onPick, suggestions, skillsOnly, placeholder, disabled,
 
 
 export type StackEditorInitial = {
+  /** 활용하는 AI — one list, items carry subscribed (A156) */
   ai: Item[]
-  subs: Item[]
   /** catalog skills from '사용 중' (tool_users) */
   usedSkills: Item[]
   skillExtras: string[]

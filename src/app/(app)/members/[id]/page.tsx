@@ -100,8 +100,8 @@ export default async function MemberProfilePage({ params, searchParams }: { para
   const socialHref = (tab: string) => `${base}/social?tab=${tab}`
   const editHref = (hash = '') => `/members/me?edit=1${hash}`
 
-  // 내가 쓰는 것: chip rows (AI · 구독 · 스킬/MCP, A90 order) + gallery tools that aren't already a skill chip
-  const stackGroups = (['ai', 'subs', 'skills'] as const).filter((g) => (stack?.[g]?.items.length ?? 0) > 0)
+  // 내가 쓰는 것: chip rows (AI with 구독 badges · 스킬/MCP, A90 order) + gallery tools that aren't already a skill chip
+  const stackGroups = (['ai', 'skills'] as const).filter((g) => (stack?.[g]?.items.length ?? 0) > 0)
   const otherTools = tools.filter((t) => !SKILL_TYPES.includes(t.type))
   const usesEmpty = stackGroups.length === 0 && otherTools.length === 0
   // 모임: ones this member hosts under their real name (a 부캐-hosted moim must not point here)

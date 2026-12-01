@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getUserState } from '@/lib/auth'
-import { getMyCard } from '@/lib/data/cards'
+import { claimWaitlistQuiz, getMyCard } from '@/lib/data/cards'
 import { SubPageHeader } from '@/components/shell/sub-nav-layout'
 import { msg } from '@/i18n/translate'
 import { getT } from '@/i18n/server'
@@ -16,7 +16,9 @@ export async function generateMetadata() {
 export default async function MyCardPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const state = await getUserState()
   if (state.type !== 'member') redirect('/')
-  const card = await getMyCard(state.member.id).catch(() => null)
+  let card = await getMyCard(state.member.id).catch(() => null)
+  // A156: no result yet → a survey taken before joining (same email on the waitlist) fills it
+  if (card && !card.archetype) card = (await claimWaitlistQuiz(state.member.id).catch(() => null)) ?? card
   const t = await getT()
   if (!card) {
     return (
@@ -29,7 +31,7 @@ export default async function MyCardPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <SubPageHeader title={msg('내 프로필 카드')} description={msg('쓰는 AI와 제품 조직 유형을 담은 카드를 만들어 공유해요.')} />
-      <CardOwner initial={card} saved={(await searchParams).saved === '1'} />
+      <CardOwner key={card.archetype?.updatedAt ?? 'none'} initial={card} saved={(await searchParams).saved === '1'} />
     </>
   )
 }

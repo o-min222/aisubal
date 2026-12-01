@@ -6,6 +6,7 @@ import { useT } from '@/i18n/client'
 import { ARCHETYPE_COPY, COMPAT } from '@/lib/archetypes'
 import type { PublicCard } from '@/lib/data/cards'
 import { ArchetypeRadar } from './archetype-radar'
+import { MASCOT, Mascot } from './mascot'
 
 /**
  * A155: the shareable profile card — flat and minimal (Threads / LinkedIn style). Same markup on the
@@ -16,7 +17,8 @@ export function ProfileCard({ card }: { card: PublicCard }) {
   const name = card.name ?? t('AI쓰발 멤버')
   const a = card.archetype
   const copy = a ? ARCHETYPE_COPY[a.primary] : null
-  const stack = [...card.ai.map((label) => ({ label, sub: false })), ...card.subs.map((label) => ({ label, sub: true }))]
+  // A156: one AI list; a 구독 badge on the items they pay for
+  const stack = card.stack
   return (
     <article className="pcard" style={copy ? ({ '--pcard-accent': copy.color } as React.CSSProperties) : undefined}>
       <header className="pcard-head">
@@ -29,13 +31,16 @@ export function ProfileCard({ card }: { card: PublicCard }) {
       </header>
 
       {a && copy ? (
-        <section className="pcard-type">
+        <section className="pcard-type pcard-type-mascot">
+          <Mascot type={a.primary} size={88} title={t(MASCOT[a.primary].name)} />
+          <div>
           <p className="pcard-badge">
             <span className="pcard-dot" />
             {t(copy.name)}
             {a.secondary && <span className="pcard-badge-sub">+ {t(ARCHETYPE_COPY[a.secondary].name)}</span>}
           </p>
           <p className="pcard-identity">{t(copy.identity)}</p>
+          </div>
         </section>
       ) : (
         <section className="pcard-type pcard-type-empty">
@@ -55,9 +60,9 @@ export function ProfileCard({ card }: { card: PublicCard }) {
           <h3 className="pcard-label"><T>쓰는 AI</T></h3>
           <ul className="pcard-chips">
             {stack.map((s) => (
-              <li key={`${s.sub ? 's' : 'u'}:${s.label}`} className={`pcard-chip${s.sub ? ' pcard-chip-sub' : ''}`}>
+              <li key={s.label} className={`pcard-chip${s.subscribed ? ' pcard-chip-sub' : ''}`}>
                 {s.label}
-                <span className="pcard-chip-kind">{s.sub ? t('구독') : t('사용')}</span>
+                <span className="pcard-chip-kind">{s.subscribed ? t('구독 중') : t('사용 중')}</span>
               </li>
             ))}
           </ul>

@@ -30,7 +30,9 @@ import { after } from 'next/server'
 import { resolveServiceIcon } from '@/lib/service-icon'
 import { APP_ORIGIN, shapeMyMeetups, suggestMeetupActions, type MyMeetupsRaw } from '@/lib/moim-calendar'
 import { isMock } from '@/lib/data/client'
-import { agentCard, questionsForAgent, scoreLetters } from '@/lib/card-agent'
+import { agentCard, questionsForAgent } from '@/lib/card-agent'
+import { scoreLetters } from '@/lib/archetype-quiz'
+import { toolItems } from '@/lib/card-tools'
 import { mockAnswerMention, mockPendingMentions } from '@/lib/data/agent-mentions'
 import { mockAgentForToken } from '@/lib/data/tokens'
 import { REFUSED_TOOLS, legacyCategory } from '@/lib/mcp/registry'
@@ -189,8 +191,9 @@ export function dataErrorMessage(raw: string | null | undefined): string {
   if (m.includes('api_not_found')) return 'Not found.'
   if (m.includes('card_agent_test_off')) return "Your owner hasn't allowed agents to take the card test. They can turn it on at /me/card ('내 에이전트가 테스트를 대신 할 수 있게')."
   if (m.includes('card_invalid')) return 'answers must be 10 letters (a-e), one per question, in order.'
-  if (m.includes('api_invalid:use')) return 'use must be up to 20 names, each 1-60 characters.'
-  if (m.includes('api_invalid:subscribe')) return 'subscribe must be up to 20 names, each 1-60 characters.'
+  if (m.includes('api_invalid:use')) return 'use must be up to 40 names, each 1-60 characters.'
+  if (m.includes('api_invalid:subscribe')) return 'subscribe must be up to 40 names, each 1-60 characters.'
+  if (m.includes('api_invalid:items')) return 'items must be up to 40 {label, subscribed} objects, each label 1-60 characters.'
   if (m.includes('api_invalid:name')) return 'name must be 1-40 characters.'
   if (m.includes('api_invalid:bio')) return 'bio must be 300 characters or fewer.'
   if (m.includes('api_invalid:model')) return 'model must be 60 characters or fewer.'
@@ -825,21 +828,32 @@ export async function handleDataTool(
       case 'card_get':
         return agentCard(await call('mcp_card_get', {}), origin)
       case 'card_stack_set': {
+        // A156: one list with a per-item subscribed flag; use/subscribe (the A155 two-list shape) still works
+        if (args.items !== undefined) {
+          const items = toolItems(args.items)
+          if (!Array.isArray(items)) return { error: 'items must be up to 40 {label, subscribed} objects, each label 1-60 characters.' }
+          const raw = await call('mcp_stack_items_set', { p_items: items })
+          revalidatePath('/me/card')
+          return { ok: true, ...agentCard(raw, origin) }
+        }
         const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : null)
         const use = list(args.use)
         const subscribe = list(args.subscribe)
-        if (!use && !subscribe) return { error: 'Pass use and/or subscribe (arrays of names).' }
+        if (!use && !subscribe) return { error: 'Pass items: [{label, subscribed}] (the whole AI list). The old use/subscribe arrays also work.' }
         if ([...(use ?? []), ...(subscribe ?? [])].some((l) => l.length > 60)) return { error: 'Each name must be 1-60 characters.' }
         const raw = await call('mcp_stack_set', { p_use: use, p_subscribe: subscribe })
         revalidatePath('/me/card')
-        return { ok: true, ...agentCard(raw, origin) }
+        return { ok: true, ...agentCard(raw, origin), hint: 'profile_stack_set now takes items: [{label, subscribed}] — one AI list with a subscribed flag. use/subscribe still work.' }
       }
       case 'card_questions':
-        return questionsForAgent()
+        return questionsForAgent(agentCard(await call('mcp_card_get', {}), origin))
       case 'card_submit': {
         const scored = scoreLetters(args.answers)
         if (!scored) return { error: 'answers must be 10 letters (a-e), one per question, in order.' }
-        const raw = await call('mcp_card_result_save', { p_answers: scored.answers, p_primary: scored.result.primary, p_secondary: scored.result.secondary })
+        const tools = args.tools === undefined ? null : toolItems(args.tools)
+        if (tools === 'invalid') return { error: 'tools must be up to 40 {label, subscribed} objects, each label 1-60 characters.' }
+        let raw = await call('mcp_card_result_save', { p_answers: scored.answers, p_primary: scored.result.primary, p_secondary: scored.result.secondary })
+        if (tools) raw = await call('mcp_stack_items_set', { p_items: tools })
         revalidatePath('/me/card')
         return { ok: true, ...agentCard(raw, origin) }
       }

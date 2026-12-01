@@ -3,8 +3,8 @@ import { msg } from '@/i18n/translate'
 /**
  * A155: 프로필 카드 — the five product-team archetypes Boris Cherny (Claude Code, Anthropic) described on X,
  * 2026-06-28 (UTC). The names and the one-line definitions in BORIS_DEFINITION are his, quoted; everything else
- * here (questions, identity lines, strengths, compatibility) is AI쓰발's own interpretation and is labelled so in
- * the UI. Pure module: shared by the test page, the API, the card, the OG image and MCP.
+ * here (questions, identity lines, strengths, compatibility, write-ups) is AI쓰발's own interpretation and is
+ * labelled so in the UI. Pure module, safe on the client: it never maps a survey answer to a type (archetype-quiz.ts does).
  */
 export const ARCHETYPE_SOURCE = {
   author: 'Boris Cherny',
@@ -105,33 +105,8 @@ export const PAIRING_LABEL: Record<Pairing, string> = {
   neighbor: msg('무난한 조합: 함께하면 시야가 넓어져요'),
 }
 
-type Question = { id: string; q: string; options: Record<Archetype, string> }
-/** 10 situations, one option per archetype. Display order is rotated per question (displayOrder) so the position never gives the type away. */
-export const QUESTIONS: Question[] = [
-  { id: 'idea', q: msg('새 기능 아이디어가 떠올랐어요. 가장 먼저 하는 일은?'), options: {
-    prototyper: msg('30분 안에 대충 돌아가는 걸 만들어 본다'), builder: msg('실제 사용자가 쓸 수 있게 어떻게 만들지 설계한다'), sweeper: msg('뭘 빼면 이미 있는 걸로 해결되는지 본다'), grower: msg('사람들이 정말 원하는지 반응부터 확인한다'), maintainer: msg('지금 시스템에 어떤 부담이 될지 따져 본다') } },
-  { id: 'demo', q: msg('팀의 프로토타입 반응이 좋아요. 당신이 맡을 일은?'), options: {
-    prototyper: msg('다음에 실험할 아이디어를 세 개 더 낸다'), builder: msg('이번 주 안에 프로덕션으로 올린다'), sweeper: msg('붙어 있는 군더더기를 걷어내 핵심만 남긴다'), grower: msg('누가 왜 좋아하는지 보고 지표를 세운다'), maintainer: msg('사람이 몰려도 버틸지, 보안 구멍은 없는지 본다') } },
-  { id: 'proud', q: msg('가장 뿌듯한 순간은?'), options: {
-    prototyper: msg('아무도 안 해본 걸 처음 돌아가게 했을 때'), builder: msg('데모가 진짜 서비스가 되어 배포됐을 때'), sweeper: msg('코드를 잔뜩 지웠는데 더 잘 돌아갈 때'), grower: msg('숫자가 꾸준히 오를 때'), maintainer: msg('몇 달째 장애 없이 조용할 때') } },
-  { id: 'night', q: msg('마감 전날 밤, 당신은 아마…'), options: {
-    prototyper: msg('마감과 상관없는 새 아이디어를 몰래 만들고 있다'), builder: msg('빠진 기능을 마저 붙이고 배포 준비를 한다'), sweeper: msg('화면과 문구를 다듬고 느린 곳을 고친다'), grower: msg('출시 후에 볼 지표와 실험을 준비한다'), maintainer: msg('롤백 계획과 모니터링 알림을 점검한다') } },
-  { id: 'ai', q: msg('AI를 가장 많이 쓰는 방식은?'), options: {
-    prototyper: msg('떠오른 아이디어를 바로 프로토타입으로 뽑는다'), builder: msg('큰 기능을 끝까지 구현시킨다'), sweeper: msg('리팩터링, 중복 제거, 정리를 맡긴다'), grower: msg('사용자 피드백과 데이터를 분석시킨다'), maintainer: msg('테스트, 보안 점검, 장애 원인 분석을 맡긴다') } },
-  { id: 'say', q: msg('팀에서 자주 하는 말은?'), options: {
-    prototyper: msg('"일단 만들어 보죠"'), builder: msg('"이거 제가 끝까지 붙여 볼게요"'), sweeper: msg('"이거 빼도 되지 않아요?"'), grower: msg('"사람들이 이걸 왜 안 쓰는지 봐야 해요"'), maintainer: msg('"이게 커지면 어디가 먼저 터질까요?"') } },
-  { id: 'quarter', q: msg('다음 분기에 딱 하나만 고른다면?'), options: {
-    prototyper: msg('완전히 새로운 제품 실험'), builder: msg('로드맵의 핵심 기능 출시'), sweeper: msg('오래된 기능 정리와 성능 개선'), grower: msg('재방문과 전환율 개선'), maintainer: msg('안정성과 비용 효율 개선') } },
-  { id: 'read', q: msg('남의 코드나 문서를 처음 볼 때 먼저 보이는 것은?'), options: {
-    prototyper: msg('이걸로 뭘 새로 만들 수 있을까'), builder: msg('이걸 어떻게 완성할까'), sweeper: msg('복잡하거나 필요 없는 부분'), grower: msg('사용자에게 어떤 가치를 주는지'), maintainer: msg('깨지기 쉬운 곳과 위험') } },
-  { id: 'worst', q: msg('가장 견디기 힘든 상황은?'), options: {
-    prototyper: msg('아이디어를 내도 아무도 만들어 보지 않을 때'), builder: msg('데모만 쌓이고 출시가 안 될 때'), sweeper: msg('아무도 안 쓰는 기능이 계속 쌓일 때'), grower: msg('만들고 나서 아무도 결과를 안 볼 때'), maintainer: msg('같은 장애가 반복될 때') } },
-  { id: 'intro', q: msg('동료가 당신을 이렇게 소개해요'), options: {
-    prototyper: msg('"아이디어 공장"'), builder: msg('"맡기면 출시되는 사람"'), sweeper: msg('"정리의 신"'), grower: msg('"숫자로 말하는 사람"'), maintainer: msg('"믿고 맡기는 수비수"') } },
-]
-
-/** option order for question i: rotate the five types so no position always means the same type */
-export const displayOrder = (i: number): Archetype[] => ARCHETYPES.map((_, k) => ARCHETYPES[(k + i * 2) % ARCHETYPES.length])
+/** the survey has 10 questions (their text and the letter → type mapping live in archetype-quiz.ts, server-only) */
+export const QUESTION_COUNT = 10
 
 export type Scores = Record<Archetype, number>
 export type TestResult = { primary: Archetype; secondary: Archetype | null; scores: Scores }
@@ -141,7 +116,7 @@ export type TestResult = { primary: Archetype; secondary: Archetype | null; scor
  * secondary: Boris notes many people span two roles — shown when the runner-up has at least 3 points.
  */
 export function scoreAnswers(answers: readonly unknown[]): TestResult | null {
-  if (!Array.isArray(answers) || answers.length !== QUESTIONS.length || !answers.every(isArchetype)) return null
+  if (!Array.isArray(answers) || answers.length !== QUESTION_COUNT || !answers.every(isArchetype)) return null
   const scores = Object.fromEntries(ARCHETYPES.map((a) => [a, 0])) as Scores
   const last = Object.fromEntries(ARCHETYPES.map((a) => [a, -1])) as Record<Archetype, number>
   answers.forEach((a, i) => {
@@ -159,12 +134,16 @@ export function validResult(r: { primary?: unknown; secondary?: unknown; scores?
   const s = r.scores as Record<string, unknown> | null
   if (!s || typeof s !== 'object') return false
   const vals = ARCHETYPES.map((a) => s[a])
-  if (!vals.every((v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= QUESTIONS.length)) return false
-  return (vals as number[]).reduce((x, y) => x + y, 0) === QUESTIONS.length && (s[r.primary] as number) === Math.max(...(vals as number[]))
+  if (!vals.every((v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= QUESTION_COUNT)) return false
+  return (vals as number[]).reduce((x, y) => x + y, 0) === QUESTION_COUNT && (s[r.primary] as number) === Math.max(...(vals as number[]))
 }
 
-/** the visitor's own result, kept in this browser until they join (never sent anywhere but our API) */
-export const LOCAL_RESULT_KEY = 'aisubal_archetype_result'
+/** a signed-out visitor's survey (letters + tools), kept in this browser until they join; the type is computed only by the server, for members */
+export const LOCAL_QUIZ_KEY = 'aisubal_card_quiz'
+/** share channels counted per card (also the DB check lists) */
+export const CARD_CHANNELS = ['threads', 'x', 'linkedin', 'facebook', 'kakao', 'copy', 'native', 'image', 'direct'] as const
+export type CardChannel = (typeof CARD_CHANNELS)[number]
+export const cardChannel = (v: unknown): CardChannel | null => (typeof v === 'string' && (CARD_CHANNELS as readonly string[]).includes(v) ? (v as CardChannel) : null)
 
 /** /card/[key]: a handle (lower-case) or a member id */
 export const CARD_KEY_RE = /^(?:[a-z0-9_]{3,20}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/

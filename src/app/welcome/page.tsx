@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { getUserState } from '@/lib/auth'
 import { getPledgeStatus } from '@/lib/data/pledge'
 import { getMyPrompt } from '@/lib/data/onboarding'
+import { claimWaitlistQuiz } from '@/lib/data/cards'
 import { WelcomeMission } from './welcome-mission'
 import { getLocale, getT } from '@/i18n/server'
 
@@ -24,7 +25,8 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   if (pledge && !pledge.signedAt) redirect('/pledge')
   const preview = (await searchParams).preview === '1' && process.env.DEV_BYPASS_AUTH === 'true'
   if (m.first_mission_at !== null && !preview) redirect('/feed')
-  const [prompt, locale, t] = await Promise.all([getMyPrompt(m.id).catch(() => null), getLocale(), getT()])
+  // A156: a survey they took before joining (same email on the waitlist) becomes their card's result now
+  const [prompt, locale, t] = await Promise.all([getMyPrompt(m.id).catch(() => null), getLocale(), getT(), preview ? null : claimWaitlistQuiz(m.id).catch(() => null)])
   const question = prompt ? (locale === 'en' && prompt.en) || prompt.ko : t('AI쓰발 사람들에게 나를 한 줄로 소개해 주세요.')
 
   return (

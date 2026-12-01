@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { ARCHETYPES, ARCHETYPE_COPY, BORIS_DEFINITION, CARD_KEY_RE, COMPAT, QUESTIONS, displayOrder, pairing, scoreAnswers, validResult } from '@/lib/archetypes'
-import { answersFromLetters, agentCard, questionsForAgent, scoreLetters } from '@/lib/card-agent'
+import { ARCHETYPES, ARCHETYPE_COPY, BORIS_DEFINITION, CARD_KEY_RE, COMPAT, pairing, scoreAnswers, validResult } from '@/lib/archetypes'
+import { QUESTIONS, answersFromLetters, displayOrder, scoreLetters } from '@/lib/archetype-quiz'
+import { agentCard, questionsForAgent } from '@/lib/card-agent'
 import { joinRef } from '@/lib/join-rules'
 import { validateHandle } from '@/lib/profile-rules'
 import en from '@/i18n/dict/en'
@@ -18,7 +19,7 @@ describe('A155 archetypes', () => {
     for (const q of QUESTIONS) expect(Object.keys(q.options).sort()).toEqual([...ARCHETYPES].sort())
     for (let i = 0; i < QUESTIONS.length; i++) expect([...displayOrder(i)].sort()).toEqual([...ARCHETYPES].sort())
     // no position always maps to the same type
-    for (let k = 0; k < 5; k++) expect(new Set(QUESTIONS.map((_, i) => displayOrder(i)[k])).size).toBeGreaterThan(1)
+    for (let k = 0; k < 5; k++) expect(new Set(QUESTIONS.map((_: unknown, i: number) => displayOrder(i)[k])).size).toBeGreaterThan(1)
   })
 
   it('scores answers; ties go to the later answer; secondary needs 3+', () => {
@@ -54,7 +55,7 @@ describe('A155 archetypes', () => {
     expect(q.questions[0].en).not.toMatch(/[가-힣]/)
     expect(q.note).toContain('https://x.com/bcherny/status/2071379474277613732')
     const letters = Array(10).fill('a')
-    expect(answersFromLetters(letters)).toEqual(QUESTIONS.map((_, i) => displayOrder(i)[0]))
+    expect(answersFromLetters(letters)).toEqual(QUESTIONS.map((_: unknown, i: number) => displayOrder(i)[0]))
     expect(scoreLetters(['a'])).toBe(null)
     expect(scoreLetters(Array(10).fill('z'))).toBe(null)
     expect(scoreLetters(letters)?.result.primary).toBeTruthy()

@@ -9,7 +9,7 @@ describe('A96 · no drag handle on profile chips, icon-only add chips', () => {
   it('no grip on any reorderable chip; the whole chip is still the drag target', () => {
     expect(ed).not.toMatch(/GripVertical|pe-grip/)
     expect(css).not.toMatch(/\.pe-grip/)
-    expect((ed.match(/useDragSort\(/g) ?? []).length).toBe(4)
+    expect((ed.match(/useDragSort\(/g) ?? []).length).toBe(3) // A156: ai (one list, subscribed per item), skills, agents
     expect(css).toMatch(/\.mc-chips li\[data-sort-list\] \{ cursor: grab; \}/)
   })
   it('every add chip is a dashed + with an aria-label and no visible text', () => {

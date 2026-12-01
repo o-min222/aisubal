@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2 } from 'lucide-react'
+import { CheckCircle2, Lock } from 'lucide-react'
+import { useLocalQuiz } from '@/components/card/archetype-test'
 import { JOIN_ANSWER_MAX, JOIN_ANSWER_MIN, joinAnswerError, joinEmailError, type JoinQuestion } from '@/lib/join-rules'
 import { T } from '@/i18n/t'
 import { tx } from '@/i18n/client'
@@ -13,7 +14,9 @@ const QUESTIONS: { id: JoinQuestion; label: string; hint: string; placeholder: s
 ]
 
 /** A57: the sign-up form and the live '현재 대기자 N명' line (refreshed every 30s). */
-export function JoinForm({ initialWaiting, source, referral = null }: { initialWaiting: number | null; source: string | null; referral?: { ref: string | null; archetype: string | null } | null }) {
+export function JoinForm({ initialWaiting, source, referral = null }: { initialWaiting: number | null; source: string | null; referral?: { ref: string | null; channel: string | null } | null }) {
+  // A156: a survey taken signed-out in this browser goes with the sign-up (letters only; the server scores it)
+  const quiz = useLocalQuiz()
   const [email, setEmail] = useState('')
   const [answers, setAnswers] = useState<Record<JoinQuestion, string>>({ expectation: '', aiExperience: '' })
   const [badField, setBadField] = useState<JoinQuestion | 'email' | null>(null)
@@ -53,7 +56,7 @@ export function JoinForm({ initialWaiting, source, referral = null }: { initialW
     setError(null)
     setBadField(null)
     try {
-      const res = await fetch('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, expectation: answers.expectation.trim(), aiExperience: answers.aiExperience.trim(), source, website, ref: referral?.ref ?? null, archetype: referral?.archetype ?? null }) })
+      const res = await fetch('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, expectation: answers.expectation.trim(), aiExperience: answers.aiExperience.trim(), source, website, ref: referral?.ref ?? quiz?.from ?? null, channel: referral?.channel ?? quiz?.ch ?? null, quiz: quiz ? { letters: quiz.letters, items: quiz.items } : null }) })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) {
         if (d.field === 'expectation' || d.field === 'aiExperience') setBadField(d.field)
@@ -85,6 +88,7 @@ export function JoinForm({ initialWaiting, source, referral = null }: { initialW
 
   return (
     <form className="join-form" onSubmit={submit} noValidate>
+      {quiz && <p className="join-archetype"><Lock className="w-4 h-4" /> <T>유형 테스트 답변도 함께 저장돼요. 이 이메일로 가입하면 결과와 카드가 바로 만들어져요.</T></p>}
       {count}
       <label className="join-label" htmlFor="join-email"><T>이메일</T></label>
       <input id="join-email" type="email" inputMode="email" autoComplete="email" className="input w-full" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" maxLength={254} required aria-invalid={badField === 'email' || undefined} />

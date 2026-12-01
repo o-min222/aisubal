@@ -9,7 +9,7 @@ import { getFeedThread, listFeedPage } from '@/lib/data/feed'
 import { mockAgentForToken } from '@/lib/data/tokens'
 import { mockAgentImageGrant } from '@/lib/data/agent-images'
 import { mockWaitlistForAgents } from '@/lib/data/public-waitlist'
-import { mockAgentSaveResult, mockCardFor, mockSetStack } from '@/lib/data/cards'
+import { mockAgentSaveResult, mockCardFor, mockSetItems, mockSetStack } from '@/lib/data/cards'
 import { isArchetype } from '@/lib/archetypes'
 import type { TimelinePost } from '@/components/timeline/types'
 import type { Rpc } from './dispatch'
@@ -73,6 +73,11 @@ export const devRpc: Rpc = async (fn, args) => {
     case 'mcp_stack_set': {
       const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : null)
       mockSetStack(DEV_VIEWER, list(args.p_use), list(args.p_subscribe))
+      return ok(mockCardFor(DEV_VIEWER))
+    }
+    case 'mcp_stack_items_set': {
+      const items = Array.isArray(args.p_items) ? (args.p_items as { label: string; subscribed?: boolean }[]).map((i) => ({ label: String(i.label), subscribed: i.subscribed === true })) : []
+      mockSetItems(DEV_VIEWER, items)
       return ok(mockCardFor(DEV_VIEWER))
     }
     case 'mcp_card_result_save': {

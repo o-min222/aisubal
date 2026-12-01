@@ -47,6 +47,7 @@ export function StackChips({ group, data, max = 6 }: { group: StackGroup; data: 
               iconUrl={it.entry?.iconUrl}
               href={it.entry ? `/gallery/${it.entry.slug}` : undefined}
               title={it.entry ? tx('{name} — 갤러리에서 보기', { name: it.label }) : it.label}
+              trailing={it.subscribed ? <span className="svc-sub-badge"><T>구독 중</T></span> : undefined}
             />
           </li>
         ))}
@@ -156,7 +157,6 @@ export function MemberCard({ data, variant = 'side' }: { data: MemberCardData; v
         {s && (
           <div className="mc-body">
             <StackChips group="ai" data={s.ai && { ...s.ai, visibility: null }} max={chipMax} />
-            <StackChips group="subs" data={s.subs && { ...s.subs, visibility: null }} max={chipMax} />
             <StackChips group="skills" data={s.skills && { ...s.skills, visibility: null }} max={chipMax} />
             <AgentList agents={s.agents} isMe={false} max={variant === 'side' ? 2 : 3} title={tx('에이전트')} />
           </div>

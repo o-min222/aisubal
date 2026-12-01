@@ -2,9 +2,11 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { headers } from 'next/headers'
 import { getMember } from '@/lib/auth'
-import { getMyCard, getPublicCard } from '@/lib/data/cards'
-import { ARCHETYPE_COPY, CARD_KEY_RE, cardPath } from '@/lib/archetypes'
+import { getMyCard, getPublicCard, recordCardVisit } from '@/lib/data/cards'
+import { isLinkPreviewBot } from '@/lib/share-teaser'
+import { ARCHETYPE_COPY, CARD_KEY_RE, cardChannel, cardPath } from '@/lib/archetypes'
 import { SITE_ORIGIN } from '@/lib/invite-share'
 import { LOCALE_META, isLocale } from '@/i18n/config'
 import { DICTS } from '@/i18n/dict'
@@ -13,9 +15,10 @@ import { getLocale, getT } from '@/i18n/server'
 import { ProfileCard } from '@/components/card/profile-card'
 import { TypeDetail } from '@/components/card/type-detail'
 import { CardShare } from '@/components/card/card-share'
+import { shareText } from '@/lib/card-share-text'
 import { MyVsYours } from '@/components/card/archetype-test'
 
-type Props = { params: Promise<{ key: string }>; searchParams: Promise<{ lang?: string; preview?: string }> }
+type Props = { params: Promise<{ key: string }>; searchParams: Promise<{ lang?: string; preview?: string; ch?: string }> }
 
 const loadCard = async (key: string) => (CARD_KEY_RE.test(key) ? getPublicCard(key).catch(() => null) : null)
 
@@ -41,21 +44,32 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
 }
 
-/** A155: a member's public profile card (only when they turned the public link on). Signed-out visitors can view it. */
+/** A155/A156: a member's public profile card (only when they turned the public link on), in full for anyone, signed-out too. ?ch= counts the share channel. */
 export default async function CardPage({ params, searchParams }: Props) {
   const { key: raw } = await params
   const key = decodeURIComponent(raw)
   const card = await loadCard(key)
   if (!card) notFound()
   // dev only: DEV_BYPASS_AUTH signs everyone in, so ?preview=guest shows the signed-out page
-  const guest = process.env.NODE_ENV !== 'production' && (await searchParams).preview === 'guest'
+  const sp = await searchParams
+  const guest = process.env.NODE_ENV !== 'production' && sp.preview === 'guest'
   const viewer = guest ? null : await getMember().catch(() => null)
   const isOwner = viewer?.id === card.memberId
-  const viewerType = viewer && !isOwner ? ((await getMyCard(viewer.id).catch(() => null))?.archetype?.primary ?? null) : null
+  const channel = cardChannel(sp.ch)
+  // A156: one view per real page load (link-preview bots and prefetches don't count; SQL skips the owner)
+  const h = await headers()
+  const ua = h.get('user-agent') ?? ''
+  const realView = !isOwner && !isLinkPreviewBot(ua) && !/bot|crawl|spider|preview/i.test(ua) && h.get('sec-fetch-mode') === 'navigate' && !h.get('next-router-prefetch')
+  const [viewerCard] = await Promise.all([
+    viewer && !isOwner ? getMyCard(viewer.id).catch(() => null) : null,
+    realView ? recordCardVisit(card.key, channel).catch(() => undefined) : null,
+  ])
+  const viewerType = viewerCard?.archetype?.primary ?? null
   const t = await getT()
   const name = card.name ?? t('AI쓰발 멤버')
-  const teaser = card.archetype ? t('{name}님은 {type}. 나는 어떤 유형일까?', { name, type: t(ARCHETYPE_COPY[card.archetype.primary].name) }) : t('{name}님의 AI 프로필 카드', { name })
-  const testHref = `/card/test?from=${encodeURIComponent(card.key)}`
+  const text = shareText(t, { mine: isOwner, name, type: card.archetype ? t(ARCHETYPE_COPY[card.archetype.primary].name) : null })
+  // the survey link keeps the referral (card key) and the channel that brought this visitor
+  const testHref = `/card/test?from=${encodeURIComponent(card.key)}${channel ? `&ch=${channel}` : ''}`
 
   return (
     <div className="teaser-page pcard-page">
@@ -64,20 +78,18 @@ export default async function CardPage({ params, searchParams }: Props) {
       </Link>
       <main className="pcard-main">
         <ProfileCard card={card} />
-        <CardShare cardKey={card.key} teaser={teaser} />
+        <CardShare cardKey={card.key} text={text} />
         {!isOwner && (
           <section className="pcard-cta">
             <p className="pcard-cta-title">{viewerType ? t('내 카드도 만들어 보세요') : t('나는 어떤 유형일까?')}</p>
             <Link href={viewer ? (viewerType ? '/me/card' : '/card/test') : testHref} className="btn btn-primary min-h-[44px] rounded-full w-full justify-center">
               {viewer ? (viewerType ? t('내 카드 보기') : t('테스트하고 내 카드 만들기')) : t('나도 테스트하기')}
             </Link>
-            {!viewer && <p className="pcard-cta-sub">{t('2분이면 끝나요. AI쓰발은 초대제라, 결과를 본 뒤 대기 명단에 올릴 수 있어요.')}</p>}
+            {!viewer && <p className="pcard-cta-sub">{t('3분이면 끝나요. 누구나 답할 수 있고, 결과는 AI쓰발 멤버가 되면 볼 수 있어요.')}</p>}
           </section>
         )}
         {isOwner && <Link href="/me/card" className="btn btn-secondary min-h-[44px] rounded-full w-full justify-center">{t('카드 설정')}</Link>}
-        {card.archetype && !isOwner && (
-          <MyVsYours owner={card.archetype.primary} ownerName={name} viewerType={viewerType} cardKey={card.key} />
-        )}
+        {card.archetype && !isOwner && viewerType && <MyVsYours owner={card.archetype.primary} ownerName={name} viewerType={viewerType} />}
         {card.archetype && <TypeDetail type={card.archetype.primary} secondary={card.archetype.secondary} />}
       </main>
     </div>

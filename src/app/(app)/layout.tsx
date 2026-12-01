@@ -20,6 +20,7 @@ import { JustPosted } from '@/components/timeline/just-posted'
 import type { ShellMember } from '@/components/shell/nav-items'
 import { SeenPing } from '@/components/shell/seen-ping'
 import { SessionKeepalive } from '@/components/shell/session-keepalive'
+import { PendingQuizClaim } from '@/components/card/pending-quiz-claim'
 import { getT } from '@/i18n/server'
 
 async function ProfileCardLoader({ member, me }: { member: Member; me: ShellMember }) {
@@ -73,6 +74,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <PullToRefresh />
       <SeenPing />
       <SessionKeepalive />
+      <PendingQuizClaim />
       <div className="app-grid">
         <aside className="app-left">
           <div className="app-sticky">
