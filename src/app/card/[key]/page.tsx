@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { headers } from 'next/headers'
@@ -12,6 +11,7 @@ import { LOCALE_META, isLocale } from '@/i18n/config'
 import { DICTS } from '@/i18n/dict'
 import { makeT } from '@/i18n/translate'
 import { getLocale, getT } from '@/i18n/server'
+import { PublicChrome } from '@/components/shell/public-chrome'
 import { ProfileCard } from '@/components/card/profile-card'
 import { TypeDetail } from '@/components/card/type-detail'
 import { CardShare } from '@/components/card/card-share'
@@ -60,10 +60,7 @@ export default async function CardPage({ params, searchParams }: Props) {
   const h = await headers()
   const ua = h.get('user-agent') ?? ''
   const realView = !isOwner && !isLinkPreviewBot(ua) && !/bot|crawl|spider|preview/i.test(ua) && h.get('sec-fetch-mode') === 'navigate' && !h.get('next-router-prefetch')
-  const [viewerCard] = await Promise.all([
-    viewer && !isOwner ? getMyCard(viewer.id).catch(() => null) : null,
-    realView ? recordCardVisit(card.key, channel).catch(() => undefined) : null,
-  ])
+  const [viewerCard] = await Promise.all([viewer && !isOwner ? getMyCard(viewer.id).catch(() => null) : null, realView ? recordCardVisit(card.key, channel).catch(() => undefined) : null])
   const viewerType = viewerCard?.archetype?.primary ?? null
   const t = await getT()
   const name = card.name ?? t('AI쓰발 멤버')
@@ -72,26 +69,25 @@ export default async function CardPage({ params, searchParams }: Props) {
   const testHref = `/card/test?from=${encodeURIComponent(card.key)}${channel ? `&ch=${channel}` : ''}`
 
   return (
-    <div className="teaser-page pcard-page">
-      <Link href="/" className="teaser-logo" aria-label={t('AI쓰발')}>
-        <Image src="/images/logo-black.png" alt={t('AI쓰발')} width={120} height={36} priority className="logo-ink h-8 w-auto" />
-      </Link>
-      <main className="pcard-main">
-        <ProfileCard card={card} />
-        <CardShare cardKey={card.key} text={text} />
-        {!isOwner && (
-          <section className="pcard-cta">
-            <p className="pcard-cta-title">{viewerType ? t('내 카드도 만들어 보세요') : t('나는 어떤 유형일까?')}</p>
-            <Link href={viewer ? (viewerType ? '/me/card' : '/card/test') : testHref} className="btn btn-primary min-h-[44px] rounded-full w-full justify-center">
-              {viewer ? (viewerType ? t('내 카드 보기') : t('테스트하고 내 카드 만들기')) : t('나도 테스트하기')}
-            </Link>
-            {!viewer && <p className="pcard-cta-sub">{t('3분이면 끝나요. 누구나 답할 수 있고, 결과는 AI쓰발 멤버가 되면 볼 수 있어요.')}</p>}
-          </section>
-        )}
-        {isOwner && <Link href="/me/card" className="btn btn-secondary min-h-[44px] rounded-full w-full justify-center">{t('카드 설정')}</Link>}
-        {card.archetype && !isOwner && viewerType && <MyVsYours owner={card.archetype.primary} ownerName={name} viewerType={viewerType} />}
-        {card.archetype && <TypeDetail type={card.archetype.primary} secondary={card.archetype.secondary} />}
-      </main>
-    </div>
+    <PublicChrome viewer={viewer}>
+      <ProfileCard card={card} />
+      <CardShare cardKey={card.key} text={text} />
+      {!isOwner && (
+        <section className="pcard-cta">
+          <p className="pcard-cta-title">{viewerType ? t('내 카드도 만들어 보세요') : t('나는 어떤 유형일까?')}</p>
+          <Link href={viewer ? (viewerType ? '/me/card' : '/card/test') : testHref} className="btn btn-primary min-h-[44px] rounded-full w-full justify-center">
+            {viewer ? (viewerType ? t('내 카드 보기') : t('테스트하고 내 카드 만들기')) : t('나도 테스트하기')}
+          </Link>
+          {!viewer && <p className="pcard-cta-sub">{t('3분이면 끝나요. 누구나 답할 수 있고, 결과는 AI쓰발 멤버가 되면 볼 수 있어요.')}</p>}
+        </section>
+      )}
+      {isOwner && (
+        <Link href="/me/card" className="btn btn-secondary min-h-[44px] rounded-full w-full justify-center">
+          {t('카드 설정')}
+        </Link>
+      )}
+      {card.archetype && !isOwner && viewerType && <MyVsYours owner={card.archetype.primary} ownerName={name} viewerType={viewerType} />}
+      {card.archetype && <TypeDetail type={card.archetype.primary} secondary={card.archetype.secondary} />}
+    </PublicChrome>
   )
 }

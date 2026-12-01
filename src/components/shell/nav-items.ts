@@ -33,13 +33,15 @@ export const SIDE_NAV: NavItem[] = [
   { href: '/moim', label: msg('모임'), icon: CalendarDays },
   { href: '/groups', label: msg('그룹'), icon: Users },
   { href: '/anon', label: msg('익명'), icon: VenetianMask },
-  // A158: fun shareable tests (src/lib/fun-tests.ts); a public page, so it opens outside the shell
+  // A158: fun shareable tests (src/lib/fun-tests.ts); public, and members see it in the shell (A161 PublicChrome)
   { href: '/tests', label: msg('테스트'), icon: Sparkles },
 ]
 
 export function isActive(pathname: string, href: string) {
   if (href === '/feed') return pathname === '/feed' || pathname.startsWith('/posts')
   if (href === '/members/me') return pathname.startsWith('/members')
+  // A161: the type test and shared cards sit under 테스트
+  if (href === '/tests') return pathname === '/tests' || pathname.startsWith('/card/')
   if (href === '/me') return pathname === '/me' || pathname === '/members/me' || pathname.startsWith('/members/me/')
   return pathname === href || pathname.startsWith(`${href}/`)
 }

@@ -1,49 +1,12 @@
-import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
-import { canGiveFeedback, getUserState } from '@/lib/auth'
-import { FeedbackModeGate } from '@/components/feedback/feedback-mode-gate'
-import { getRailData } from '@/lib/data/shell'
-import { getMemberCard } from '@/lib/data/member-card'
+import { getUserState } from '@/lib/auth'
 import { recordVisit } from '@/lib/data/badges'
 import { memberNeedsPledge } from '@/lib/pledge-gate'
-import type { Member } from '@/lib/supabase/types'
 import { after } from 'next/server'
-import { TopBar } from '@/components/shell/top-bar'
-import { SideNav } from '@/components/shell/side-nav'
-import { ProfileCard } from '@/components/shell/profile-card'
-import { RightRail, RailSkeleton } from '@/components/shell/right-rail'
-import { MyGroupsNav } from '@/components/shell/my-groups-nav'
-import { listMyGroups } from '@/lib/data/groups'
-import { BottomTabs, ComposeFab } from '@/components/shell/bottom-tabs'
-import { PullToRefresh } from '@/components/shell/pull-to-refresh'
-import { JustPosted } from '@/components/timeline/just-posted'
-import type { ShellMember } from '@/components/shell/nav-items'
-import { SeenPing } from '@/components/shell/seen-ping'
-import { SessionKeepalive } from '@/components/shell/session-keepalive'
-import { PendingQuizClaim } from '@/components/card/pending-quiz-claim'
-import { getT } from '@/i18n/server'
+import { MemberShell } from '@/components/shell/member-shell'
 
-async function ProfileCardLoader({ member, me }: { member: Member; me: ShellMember }) {
-  const card = await getMemberCard(member, member.id).catch(() => null)
-  return <ProfileCard me={me} card={card} />
-}
-
-async function MyGroupsLoader({ memberId }: { memberId: string }) {
-  const groups = await listMyGroups(memberId).catch(() => [])
-  return <MyGroupsNav groups={groups.map((g) => ({ slug: g.slug, name: g.name, emoji: g.emoji, role: g.myRole }))} />
-}
-
-async function RailLoader({ member }: { member: Member }) {
-  const data = await getRailData(member)
-  return <RightRail data={data} />
-}
-
-/**
- * LinkedIn-style signed-in shell. The left panel and right rail persist across
- * navigations (layouts don't re-render), only the center column swaps.
- */
+/** The signed-in app: gates (onboarding, pledge, first mission), then the shared member shell. */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const st = await getT()
   const state = await getUserState()
   if (state.type === 'unauthenticated') redirect('/')
   if (state.type === 'waitlist') redirect('/waitlist')
@@ -57,53 +20,5 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   after(() => { void recordVisit().catch(() => undefined) })
   // A54: then one first question — the answer is their first post. Strict null: an unknown value never gates.
   if (member.first_mission_at === null) redirect('/welcome')
-  // Only public-safe fields cross into client components (no email).
-  const me: ShellMember = {
-    id: member.id,
-    displayName: member.display_name,
-    avatarUrl: member.avatar_url,
-    nickname: member.nickname,
-    bio: member.bio,
-    isAdmin: Boolean(member.is_admin),
-    feedbackAllowed: canGiveFeedback(member),
-  }
-
-  const shell = (
-    <div className="app-root">
-      <TopBar me={me} />
-      <PullToRefresh />
-      <SeenPing />
-      <SessionKeepalive />
-      <PendingQuizClaim />
-      <div className="app-grid">
-        <aside className="app-left">
-          <div className="app-sticky">
-            <Suspense fallback={<ProfileCard me={me} card={null} />}>
-              <ProfileCardLoader member={member} me={me} />
-            </Suspense>
-            <SideNav isAdmin={me.isAdmin} />
-            <Suspense fallback={null}>
-              <MyGroupsLoader memberId={member.id} />
-            </Suspense>
-          </div>
-        </aside>
-        <main className="app-center" id="main">
-          {children}
-          <Suspense fallback={null}>
-            <JustPosted />
-          </Suspense>
-        </main>
-        <aside className="app-right" aria-label={st('추천')}>
-          <div className="app-sticky">
-            <Suspense fallback={<RailSkeleton />}>
-              <RailLoader member={member} />
-            </Suspense>
-          </div>
-        </aside>
-      </div>
-      <ComposeFab />
-      <BottomTabs />
-    </div>
-  )
-  return me.feedbackAllowed ? <FeedbackModeGate>{shell}</FeedbackModeGate> : shell
+  return <MemberShell member={member}>{children}</MemberShell>
 }

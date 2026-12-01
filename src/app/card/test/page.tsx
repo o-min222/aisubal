@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Image from 'next/image'
 import Link from 'next/link'
 import { getMember } from '@/lib/auth'
 import { getMyCard, getPublicCard } from '@/lib/data/cards'
@@ -8,6 +7,7 @@ import { clientQuestions } from '@/lib/archetype-quiz'
 import { getMyAiList } from '@/lib/data/profile-stack'
 import { SITE_ORIGIN } from '@/lib/invite-share'
 import { OG_DEFAULT } from '@/lib/og'
+import { PublicChrome } from '@/components/shell/public-chrome'
 import { getT } from '@/i18n/server'
 import { ArchetypeTest, type TestSharer } from '@/components/card/archetype-test'
 
@@ -34,13 +34,8 @@ export default async function CardTestPage({ searchParams }: Props) {
   const sharer: TestSharer | null = card ? { key: card.key, name: card.name ?? t('AI쓰발 멤버') } : null
   const [prefill, mine] = viewer ? await Promise.all([getMyAiList(viewer.id).catch(() => null), getMyCard(viewer.id).catch(() => null)]) : [null, null]
   return (
-    <div className="teaser-page pcard-page">
-      <Link href="/" className="teaser-logo" aria-label={t('AI쓰발')}>
-        <Image src="/images/logo-black.png" alt={t('AI쓰발')} width={120} height={36} priority className="logo-ink h-8 w-auto" />
-      </Link>
-      <main className="pcard-main ptest">
-        <ArchetypeTest questions={clientQuestions(t)} signedIn={Boolean(viewer)} sharer={sharer} channel={cardChannel(ch)} prefill={prefill} agents={mine?.agents ?? null} request={mine?.request ?? null} />
-      </main>
-    </div>
+    <PublicChrome viewer={viewer} className="ptest">
+      <ArchetypeTest questions={clientQuestions(t)} signedIn={Boolean(viewer)} sharer={sharer} channel={cardChannel(ch)} prefill={prefill} agents={mine?.agents ?? null} request={mine?.request ?? null} />
+    </PublicChrome>
   )
 }
