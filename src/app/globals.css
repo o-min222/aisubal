@@ -3555,12 +3555,12 @@ body.is-sorting, body.is-sorting * { user-select: none; -webkit-user-select: non
 .stack-pick-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border-radius: 10px; font-size: 14.5px; color: var(--n-222); text-align: left; }
 .stack-pick-list button:hover:not(:disabled), .stack-pick-list button:focus-visible { background: var(--n-f4f4f2); }
 .stack-pick-list button:disabled { color: var(--n-999); }
-/* '내가 쓰는 것' 순서 바꾸기 (owner) */
-.my-tools-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: -6px 0 8px; min-height: 32px; }
-.my-tool-sort { cursor: grab; background: var(--n-fff); }
-.my-tool-grip { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 36px; margin-left: -4px; color: var(--n-999); }
-.profile-tools.is-sorting-list { grid-template-columns: minmax(0, 1fr) !important; }
-@media (min-width: 768px) { .profile-tools.is-sorting-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+/* '내가 쓰는 것': the owner drags the cards themselves (40c9a12b; no separate mode) */
+.my-tools-hint { margin: -6px 0 8px; font-size: 12px; color: var(--n-888); }
+.my-tool-sort { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.my-tool-sort img { -webkit-user-drag: none; pointer-events: none; }
+.my-tool-grip { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 36px; margin: 0 -4px 0 -6px; color: var(--n-bbb, var(--n-999)); opacity: .6; transition: opacity .15s ease; }
+.my-tool-sort:hover .my-tool-grip, .my-tool-sort:focus-visible .my-tool-grip { opacity: 1; }
 
 /* ---------- A92 · side-panel profile card: numbers-only stats + one quiet 초대 네트워크 row ---------- */
 .profile-stats-foot { display: flex; border-top: 1px solid var(--n-eee); }
@@ -4226,3 +4226,14 @@ html[data-topbar-hidden] .article-editor-bar { top: env(safe-area-inset-top, 0px
 .internal-card-body .link-card-site { margin-bottom: 2px; min-width: 0; }
 .internal-card-title { font-weight: 500; font-size: 13.5px; -webkit-line-clamp: 2; word-break: break-word; }
 .internal-card .sk-line { display: block; height: 10px; border-radius: 4px; background: var(--n-eee); margin: 4px 0; animation: sk-pulse 1.2s ease-in-out infinite; }
+
+/* A160: an AI chip carries its plan ('ChatGPT · Plus'); the plan never truncates, the name gives way first */
+.svc-chip.has-plan, .mc-chip.has-plan { max-width: 240px; }
+.svc-plan { flex-shrink: 0; color: var(--n-777); font-weight: 600; white-space: nowrap; }
+.pcard-chip .svc-plan { font-size: 12px; color: var(--n-888); }
+.pcard-chip-sub .svc-plan { color: var(--pcard-accent); }
+.plan-picker { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.plan-select { height: 26px; max-width: 132px; font-size: 12px; font-weight: 600; color: var(--n-333); background: var(--n-fff); border: 1px solid var(--n-e5e5e5); border-radius: 999px; padding: 0 8px; }
+.plan-picker.is-compact .plan-select { height: 24px; font-size: 11.5px; }
+.plan-input { height: 26px; width: 96px; font-size: 12px; border: 1px solid var(--n-e5e5e5); border-radius: 999px; padding: 0 8px; background: var(--n-fff); color: var(--n-222); }
+.pe-chip.on { max-width: none; }

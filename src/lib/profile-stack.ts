@@ -1,15 +1,16 @@
 /**
  * Profile "stack" shown on the unified profile card: 활용하는 AI (one list; each item can be marked
- * 구독 중 — A156 merged the old 구독 중인 서비스 list into it), 스킬·플러그인·MCP, and 내 에이전트.
+ * 요금제 — A156 merged the old 구독 중인 서비스 list into it, A160 made it a per-AI plan), 스킬·플러그인·MCP, and 내 에이전트.
  * Pure (no IO) so it is unit-tested.
  */
 import type { LinkVisibility } from '@/lib/profile-rules'
 import type { ToolboxType } from '@/lib/supabase/types'
 import { msg } from '@/i18n/translate'
+import { AI_PLANS, cleanPlan, FREE, PAID, splitPlanLabel } from '@/lib/ai-plans'
 
 export type StackGroup = 'ai' | 'skills'
 export type StackEntryRef = { id: string; slug: string; name: string; iconUrl: string | null; type?: ToolboxType | string }
-export type StackItem = { label: string; entry: StackEntryRef | null; /** owner only: per-chip lock (null = follow the group) */ visibility?: LinkVisibility | null; /** ai: 구독 중 (a paid plan) */ subscribed?: boolean }
+export type StackItem = { label: string; entry: StackEntryRef | null; /** owner only: per-chip lock (null = follow the group) */ visibility?: LinkVisibility | null; /** ai: on a paid plan (derived from plan) */ subscribed?: boolean; /** ai (A160): the plan: free | paid | a plan name (ai-plans.ts) */ plan?: string | null }
 /** null = hidden from this viewer */
 export type StackGroupData = { visibility: LinkVisibility | null; items: StackItem[] } | null
 
@@ -40,60 +41,26 @@ export const stackLimit = (g: StackGroup) => (g === 'ai' ? AI_LIMIT : STACK_LIMI
 
 /** Quick picks for the pickers (free text is always allowed too). */
 export const AI_SUGGESTIONS = ['Claude', 'ChatGPT', 'Gemini', 'Grok', 'Cursor', 'Perplexity', 'GitHub Copilot', 'Claude Code', 'Codex', 'Midjourney', 'NotebookLM', 'v0']
-/** Paid individual plans only (no free / team / enterprise). Grouped by vendor; current official names, plus still-active legacy names. */
-export const SUB_SUGGESTIONS = [
-  'ChatGPT Go', 'ChatGPT Plus', 'ChatGPT Pro',
-  'Claude Pro', 'Claude Max', 'Claude Ultra',
-  'X Subscription Plus', 'X Subscription Premium', 'X Subscription Super', 'X Subscription Ultra',
-  'Cursor Pro', 'Cursor Pro+', 'Cursor Ultra',
-  'Google AI Plus', 'Google AI Pro', 'Google AI Ultra',
-  'SuperGrok', 'SuperGrok Heavy',
-  'Perplexity Pro', 'Perplexity Max',
-  'GitHub Copilot Pro', 'GitHub Copilot Pro+', 'GitHub Copilot Max',
-  'Midjourney Basic', 'Midjourney Standard', 'Midjourney Pro', 'Midjourney Mega',
-  'Devin Pro', 'Devin Max',
-  'ZCRE (지크)',
-] as const
-/** A156: picking a paid plan from the list marks the item 구독 중 right away */
-export const isPaidPlan = (label: string) => (SUB_SUGGESTIONS as readonly string[]).some((x) => x.toLowerCase() === label.trim().toLowerCase())
-/** the one AI picker: tools first, then paid plans */
-export const AI_LIST_SUGGESTIONS: readonly string[] = [...AI_SUGGESTIONS, ...SUB_SUGGESTIONS]
-
+/** A160: the one AI picker lists AIs only; the plan is picked per AI (ai-plans.ts registry, PlanPicker). */
+export const AI_LIST_SUGGESTIONS: readonly string[] = [...new Set([...AI_SUGGESTIONS, ...AI_PLANS.map((v) => v.label), 'ZCRE (지크)'])]
 
 /**
- * Search-only aliases (not shown as their own chips). Renamed or bilingual names still
- * surface the official chip — e.g. "cursor plus" → X Subscription Plus, "지크" → ZCRE (지크).
+ * Search-only aliases (not shown as their own chips): Korean and renamed names surface the AI's chip,
+ * e.g. "지크" → ZCRE (지크), "windsurf" → Devin. A plan-shaped term ("claude max") also finds its AI.
  */
-export const SUB_SUGGESTION_ALIASES: Record<string, readonly string[]> = {
-  'ChatGPT Go': ['GPT Go', '챗지피티 고', '챗GPT 고'],
-  'ChatGPT Plus': ['GPT Plus', '챗지피티 플러스', '챗GPT 플러스'],
-  'ChatGPT Pro': ['GPT Pro', 'ChatGPT Pro 100', 'ChatGPT Pro 200', 'ChatGPT Pro 500', '챗지피티 프로', '챗GPT 프로'],
-  'Claude Pro': ['클로드 프로', 'Anthropic Pro'],
-  'Claude Max': ['클로드 맥스', 'Anthropic Max'],
-  'Claude Ultra': ['클로드 울트라', 'Claude Max 20x', 'Anthropic Ultra'],
-  'X Subscription Plus': ['The X Subscription Plus', 'Cursor Plus', 'Grok Plus', 'X Plus', '커서 플러스', '그록 플러스'],
-  'X Subscription Premium': ['The X Subscription Premium', 'Cursor Premium', 'X Premium', '커서 프리미엄'],
-  'X Subscription Super': ['The X Subscription Super', 'Cursor Super', 'X Super', '커서 슈퍼'],
-  'X Subscription Ultra': ['The X Subscription Ultra', 'X Ultra', '커서 울트라'],
-  'Cursor Pro': ['커서 프로'],
-  'Cursor Pro+': ['Cursor Pro Plus', '커서 프로 플러스', '커서 프로+'],
-  'Cursor Ultra': ['커서 울트라'],
-  'Google AI Plus': ['Gemini Plus', 'Google One AI Plus', '제미나이 플러스', '구글 AI 플러스'],
-  'Google AI Pro': ['Gemini Advanced', 'Gemini Pro', '제미나이 프로', '구글 AI 프로'],
-  'Google AI Ultra': ['Google AI Ultra 5x', 'Google AI Ultra 20x', 'Gemini Ultra', '제미나이 울트라', '구글 AI 울트라'],
-  'SuperGrok': ['Grok', '그록', '슈퍼그록'],
-  'SuperGrok Heavy': ['Grok Heavy', '슈퍼그록 헤비', '그록 헤비'],
-  'Perplexity Pro': ['퍼플렉시티 프로'],
-  'Perplexity Max': ['퍼플렉시티 맥스'],
-  'GitHub Copilot Pro': ['Copilot Pro', '코파일럿 프로'],
-  'GitHub Copilot Pro+': ['Copilot Pro+', 'Copilot Pro Plus', '코파일럿 프로+', '코파일럿 프로 플러스'],
-  'GitHub Copilot Max': ['Copilot Max', '코파일럿 맥스'],
-  'Midjourney Basic': ['미드저니 베이직'],
-  'Midjourney Standard': ['미드저니 스탠다드'],
-  'Midjourney Pro': ['미드저니 프로'],
-  'Midjourney Mega': ['미드저니 메가'],
-  'Devin Pro': ['Windsurf Pro', '데빈 프로', '윈드서프 프로'],
-  'Devin Max': ['Windsurf Max', '데빈 맥스', '윈드서프 맥스'],
+export const AI_SUGGESTION_ALIASES: Record<string, readonly string[]> = {
+  Claude: ['클로드', 'Anthropic'],
+  ChatGPT: ['챗지피티', '챗GPT', 'GPT', 'OpenAI'],
+  Gemini: ['제미나이', 'Google AI', '구글 AI', 'Google One AI'],
+  Grok: ['그록', 'SuperGrok', '슈퍼그록', 'X Subscription', 'xAI'],
+  Cursor: ['커서'],
+  Perplexity: ['퍼플렉시티'],
+  'GitHub Copilot': ['Copilot', '코파일럿'],
+  'Claude Code': ['클로드 코드'],
+  Codex: ['코덱스'],
+  Midjourney: ['미드저니'],
+  NotebookLM: ['노트북LM', '노트북 LM'],
+  Devin: ['데빈', 'Windsurf', '윈드서프'],
   'ZCRE (지크)': ['ZCRE', '지크'],
 }
 
@@ -101,10 +68,12 @@ export const SUB_SUGGESTION_ALIASES: Record<string, readonly string[]> = {
 const stackNorm = (s: string) => s.toLowerCase().replace(/[\s_\-·.]+/g, '')
 
 /** True when a suggestion chip should appear for this search term (label or alias). */
-export function suggestionMatches(label: string, term: string, aliases: Record<string, readonly string[]> = SUB_SUGGESTION_ALIASES): boolean {
+export function suggestionMatches(label: string, term: string, aliases: Record<string, readonly string[]> = AI_SUGGESTION_ALIASES): boolean {
   const t = stackNorm(term)
   if (!t) return true
   if (stackNorm(label).includes(t)) return true
+  const split = splitPlanLabel(term)
+  if (split && stackNorm(split.label) === stackNorm(label)) return true
   return (aliases[label] ?? []).some((a) => stackNorm(a).includes(t))
 }
 
@@ -122,11 +91,11 @@ export const STACK_GROUP_LABEL: Record<StackGroup, string> = {
  * where the old subscription list was stricter), so a save never makes an item more visible.
  */
 export function cleanStackItems(
-  items: Array<{ label: string; entryId?: string | null; visibility?: unknown; subscribed?: unknown }>,
+  items: Array<{ label: string; entryId?: string | null; visibility?: unknown; subscribed?: unknown; plan?: unknown }>,
   limit = STACK_LIMIT,
-): Array<{ label: string; entryId: string | null; visibility: LinkVisibility | null; subscribed: boolean }> {
+): Array<{ label: string; entryId: string | null; visibility: LinkVisibility | null; subscribed: boolean; plan: string | null }> {
   const seen = new Set<string>()
-  const out: Array<{ label: string; entryId: string | null; visibility: LinkVisibility | null; subscribed: boolean }> = []
+  const out: Array<{ label: string; entryId: string | null; visibility: LinkVisibility | null; subscribed: boolean; plan: string | null }> = []
   for (const it of items) {
     const label = (it.label || '').replace(/\s+/g, ' ').trim().slice(0, 60)
     if (!label) continue
@@ -135,7 +104,8 @@ export function cleanStackItems(
     seen.add(key)
     seen.add(`t:${stackNorm(label)}`)
     const visibility = it.visibility === 'friends' || it.visibility === 'private' ? it.visibility : null
-    out.push({ label, entryId: it.entryId || null, visibility, subscribed: it.subscribed === true })
+    const plan = cleanPlan(it.plan) ?? (it.subscribed === true ? PAID : null)
+    out.push({ label, entryId: it.entryId || null, visibility, plan, subscribed: plan !== null && plan !== FREE })
     if (out.length >= limit) break
   }
   return out

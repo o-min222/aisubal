@@ -77,7 +77,7 @@ export const devRpc: Rpc = async (fn, args) => {
       return ok(mockCardFor(DEV_VIEWER))
     }
     case 'mcp_stack_items_set': {
-      const items = Array.isArray(args.p_items) ? (args.p_items as { label: string; subscribed?: boolean }[]).map((i) => ({ label: String(i.label), subscribed: i.subscribed === true })) : []
+      const items = Array.isArray(args.p_items) ? (args.p_items as { label: string; subscribed?: boolean; plan?: string | null }[]).map((i) => ({ label: String(i.label), subscribed: i.subscribed === true, ...(i.plan !== undefined ? { plan: i.plan } : {}) })) : []
       mockSetItems(DEV_VIEWER, items)
       return ok(mockCardFor(DEV_VIEWER))
     }

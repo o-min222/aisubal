@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og'
+import { planText } from '@/lib/ai-plans'
 import type { PublicCard } from '@/lib/data/cards'
 import { DICTS } from '@/i18n/dict'
 import type { Locale } from '@/i18n/config'
@@ -133,7 +134,6 @@ export async function renderCardOg(card: PublicCard | null, locale: Locale, form
   const second = a?.secondary ? `+ ${t(ARCHETYPE_COPY[a.secondary].name)}` : ''
   const identity = copy ? t(copy.identity) : t('아직 유형 테스트를 하지 않았어요')
   const chips = card.stack.slice(0, format === 'story' ? 8 : 6)
-  const subTag = t('구독 중')
   const best = a ? t(ARCHETYPE_COPY[COMPAT[a.primary].best].name) : ''
   const comp = a ? t(ARCHETYPE_COPY[COMPAT[a.primary].complement].name) : ''
   const matchLine = a ? `${t('잘 맞는 유형')}  ${best} · ${comp}` : ''
@@ -141,7 +141,7 @@ export async function renderCardOg(card: PublicCard | null, locale: Locale, form
   const cta = t('나도 테스트하기')
   const accent = copy?.color ?? '#111'
   const radarNames = ARCHETYPES.map((x) => t(ARCHETYPE_COPY[x].name))
-  const fonts = await fontsFor(name + typeName + second + identity + brand + 'AI' + [...name][0] + cta, handle + chips.map((c) => c.label).join('') + subTag + matchLine + footer + credit + (copy?.en ?? '') + radarNames.join(''))
+  const fonts = await fontsFor(name + typeName + second + identity + brand + 'AI' + [...name][0] + cta, handle + chips.map((c) => `${c.label}· ${c.plan ? planText(c.plan, t) : ''}`).join('') + matchLine + footer + credit + (copy?.en ?? '') + radarNames.join(''))
   const [avatar, cat] = await Promise.all([avatarData(card.avatarUrl), a ? catData(a.primary) : null])
   const av = tall ? 112 : 96
 
@@ -173,7 +173,7 @@ export async function renderCardOg(card: PublicCard | null, locale: Locale, form
       {chips.map((c) => (
         <div key={c.label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: tall ? 28 : 24, fontWeight: 500, padding: '8px 18px', borderRadius: 999, border: `2px solid ${c.subscribed ? accent : '#e5e5e5'}`, color: '#333' }}>
           {c.label}
-          {c.subscribed && <div style={{ display: 'flex', fontSize: tall ? 20 : 17, color: accent }}>{subTag}</div>}
+          {c.plan && <div style={{ display: 'flex', fontSize: tall ? 20 : 17, color: c.subscribed ? accent : '#888' }}>{`· ${planText(c.plan, t)}`}</div>}
         </div>
       ))}
     </div>

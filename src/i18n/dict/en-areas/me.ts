@@ -95,7 +95,6 @@ const dict: Record<string, string> = {
   "켜면 링크를 받은 누구나(로그인하지 않아도) 이 카드를 볼 수 있어요. 이메일은 절대 보이지 않아요.": "Anyone with the link can see this card, even without signing in. Your email is never shown.",
   "활용하는 AI 보여 주기": "Show the AI I use",
   "프로필에서 모든 멤버에게 공개한 항목만 카드에 나와요.": "Only items you show to all members on your profile appear on the card.",
-  "내 에이전트가 테스트를 대신 할 수 있게": "Let my agents take the test for me",
   "유형 테스트하기": "Take the type test",
   "AI 스택 편집": "Edit AI stack",
   "{type} 결과를 카드에 담았어요": "Added your {type} result to your card",
@@ -200,8 +199,6 @@ const dict: Record<string, string> = {
   "위험을 등급으로 나눠, 작은 위험은 감수하는 연습을 해 보세요": "Grade risks, and practice accepting the small ones",
   "공유 시트": "Share sheet",
   "직접 방문": "Direct",
-  "구독 표시 보여 주기": "Show subscription marks",
-  "끄면 카드에서 ‘구독’ 표시를 숨겨요. AI 목록을 꺼도 켜 두면 구독 중인 것만 보여요.": "Off hides the ‘Subscribed’ marks on the card. With the AI list off, leaving this on shows only what you subscribe to.",
   "카드의 AI는 프로필의 ‘활용하는 AI’ 목록 그대로예요. 구독 표시도 거기서 켜고 꺼요. 프로필에서 고치면 카드도 바뀌어요.": "The card's AI is your profile's ‘AI I use’ list, as is, including the subscription marks you set there. Edit the profile and the card follows.",
   "공개 링크를 켜면 SNS로 공유할 수 있어요. 이미지는 지금도 저장할 수 있어요.": "Turn on the public link to share it on social. You can save the image now.",
   "공유 채널별 반응": "Response by share channel",
@@ -232,7 +229,10 @@ const dict: Record<string, string> = {
   "나만 보여요": "only you see this",
   "{agent}의 진단 근거": "{agent}'s evidence",
   "공개 링크가 꺼져 있어서 지금은 방문이 모이지 않아요. 위에서 공개 링크를 켜고 공유하면 채널별로 모여요.": "Your public link is off, so no visits are counted right now. Turn it on above and share to see visits by channel.",
-  "켜면 연결한 에이전트가 MCP로 내 유형 테스트 답을 제출할 수 있어요. 에이전트 진단은 이 설정과 상관없어요: 내가 요청한 진단은 바로 반영되고, 요청하지 않은 진단은 내가 확정해야 반영돼요.": "When on, your connected agent can submit survey answers for you over MCP. Agent diagnoses don't depend on this: one you asked for is applied right away, and one you didn't ask for waits for you to confirm it.",
   "에이전트 진단이 들어간 유형일 때, 에이전트가 요약한 근거를 공개 카드에도 보여 줘요. 끄면 나만 봐요.": "When your type includes an agent diagnosis, show the agent's summary of the evidence on your public card too. Off = only you see it.",
+  "요금제 보여 주기": "Show plans",
+  "끄면 카드에서 AI 옆의 요금제(Plus, Max 등)를 숨겨요. AI 목록을 꺼도 켜 두면 유료 요금제를 쓰는 것만 보여요.": "Off hides the plan (Plus, Max…) next to each AI on your card. With the AI list off, leaving this on still shows only the paid plans.",
+  "에이전트가 설문 답을 제출하는 예전 방식 허용": "Allow the old way: an agent submits survey answers",
+  "예전 방식이에요. 지금은 에이전트가 함께한 작업 세션을 보고 유형 평가를 도와줘요(에이전트 진단). 끄면 에이전트가 설문 답을 제출할 수 없어요.": "This is the old way. Now your agent helps assess your type by reviewing your work sessions together (agent assessment). Off means agents can't submit survey answers.",
 }
 export default dict

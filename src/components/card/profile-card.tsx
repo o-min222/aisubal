@@ -1,6 +1,7 @@
 'use client'
 
 import { UserAvatar } from '@/components/user-avatar'
+import { PlanText } from '@/components/profile/plan-picker'
 import { T } from '@/i18n/t'
 import { useT } from '@/i18n/client'
 import { ARCHETYPE_COPY, COMPAT } from '@/lib/archetypes'
@@ -65,7 +66,7 @@ export function ProfileCard({ card }: { card: PublicCard }) {
             {stack.map((s) => (
               <li key={s.label} className={`pcard-chip${s.subscribed ? ' pcard-chip-sub' : ''}`}>
                 {s.label}
-                <span className="pcard-chip-kind">{s.subscribed ? t('구독 중') : t('사용 중')}</span>
+                {s.plan ? <PlanText plan={s.plan} t={t} /> : null}
               </li>
             ))}
           </ul>

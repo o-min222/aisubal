@@ -24,8 +24,10 @@ const CHANNEL_LABEL: Record<CardChannel, string> = {
 const TOGGLES: { key: keyof CardSettings; label: string; hint: string }[] = [
   { key: 'isPublic', label: msg('공개 링크 켜기'), hint: msg('켜면 링크를 받은 누구나(로그인하지 않아도) 이 카드를 볼 수 있어요. 이메일은 절대 보이지 않아요.') },
   { key: 'showAi', label: msg('활용하는 AI 보여 주기'), hint: msg('프로필에서 모든 멤버에게 공개한 항목만 카드에 나와요.') },
-  { key: 'showSubs', label: msg('구독 표시 보여 주기'), hint: msg('끄면 카드에서 ‘구독’ 표시를 숨겨요. AI 목록을 꺼도 켜 두면 구독 중인 것만 보여요.') },
-  { key: 'agentTest', label: msg('내 에이전트가 테스트를 대신 할 수 있게'), hint: msg('켜면 연결한 에이전트가 MCP로 내 유형 테스트 답을 제출할 수 있어요. 에이전트 진단은 이 설정과 상관없어요: 내가 요청한 진단은 바로 반영되고, 요청하지 않은 진단은 내가 확정해야 반영돼요.') },
+  { key: 'showSubs', label: msg('요금제 보여 주기'), hint: msg('끄면 카드에서 AI 옆의 요금제(Plus, Max 등)를 숨겨요. AI 목록을 꺼도 켜 두면 유료 요금제를 쓰는 것만 보여요.') },
+  // t434u: an agent helps assess the type from real sessions; it doesn't answer the survey for you. The old switch stays
+  // only for members who turned it on, so they can turn it off.
+  { key: 'agentTest', label: msg('에이전트가 설문 답을 제출하는 예전 방식 허용'), hint: msg('예전 방식이에요. 지금은 에이전트가 함께한 작업 세션을 보고 유형 평가를 도와줘요(에이전트 진단). 끄면 에이전트가 설문 답을 제출할 수 없어요.') },
   { key: 'showEvidence', label: msg('진단 근거를 공개 카드에 보여 주기'), hint: msg('에이전트 진단이 들어간 유형일 때, 에이전트가 요약한 근거를 공개 카드에도 보여 줘요. 끄면 나만 봐요.') },
 ]
 
@@ -72,7 +74,7 @@ export function CardOwner({ initial, saved, aiList }: { initial: OwnerCard; save
           <section className="card pcard-settings">
             <h2 className="pcard-label"><T>카드 설정</T></h2>
             <ul>
-              {TOGGLES.map((x) => (
+              {TOGGLES.filter((x) => x.key !== 'agentTest' || card.settings.agentTest).map((x) => (
                 <li key={x.key}>
                   <div className="pcard-toggle">
                     <span>

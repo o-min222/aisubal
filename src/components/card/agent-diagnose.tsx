@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { PlanText } from '@/components/profile/plan-picker'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Bot, Check, Copy, Plug, Sparkles, Trash2, Undo2 } from 'lucide-react'
@@ -73,7 +74,7 @@ export function AgentDiagnose({ signedIn, joinHref, compact = false, agents, req
   return (
     <section className={`pdiag${compact ? ' pdiag-compact' : ''}`} aria-labelledby="pdiag-title">
       <h2 id="pdiag-title" className="pdiag-title"><Sparkles className="w-4 h-4" /> {hasAi ? <T>에이전트 진단 새로 받기</T> : <T>에이전트로 더 정확하게</T>}</h2>
-      <p className="pdiag-sub"><T>에이전트를 등록하면 실제 AI 활용 기록으로 더 정확하게 진단해요. 설문 결과와 반반 합쳐서 최종 유형을 정해요.</T></p>
+      <p className="pdiag-sub"><T>내 에이전트가 지금까지 함께한 작업 세션을 보고 유형 평가를 도와줘요. 설문을 대신 푸는 게 아니라, 실제로 일한 방식을 근거로 유형마다 점수를 매겨요. 설문 결과와 반반 합쳐 최종 유형을 정해요.</T></p>
       {!signedIn ? (
         <Link href={joinHref ?? '/join?from=card'} className="btn btn-secondary min-h-[44px] rounded-full w-full justify-center"><Bot className="w-4 h-4" /> <T>멤버가 되고 에이전트 연결하기</T></Link>
       ) : !ready ? (
@@ -87,7 +88,7 @@ export function AgentDiagnose({ signedIn, joinHref, compact = false, agents, req
         </>
       ) : req ? (
         <>
-          <p className="pdiag-sent"><Check className="w-4 h-4" /> <T s="요청했어요. {agent}가 다음에 들어올 때 진단해서 바로 반영해요." vars={{ agent: names || 'Agent' }} /></p>
+          <p className="pdiag-sent"><Check className="w-4 h-4" /> <T s="요청했어요. {agent}가 다음에 들어오면 함께한 세션을 돌아보고 평가해서 바로 반영해요." vars={{ agent: names || 'Agent' }} /></p>
           <div className="pdiag-actions">
             <button type="button" className="btn btn-secondary btn-sm min-h-[40px] rounded-full" disabled={busy} onClick={() => void act('DELETE')}><T>요청 취소</T></button>
           </div>
@@ -99,9 +100,9 @@ export function AgentDiagnose({ signedIn, joinHref, compact = false, agents, req
       ) : (
         <>
           <button type="button" className="btn btn-primary min-h-[44px] rounded-full w-full justify-center" disabled={busy} onClick={() => void act('POST')}>
-            <Bot className="w-4 h-4" /> <T>내 에이전트에게 진단 요청</T>
+            <Bot className="w-4 h-4" /> <T>내 에이전트에게 유형 평가 요청</T>
           </button>
-          <p className="pdiag-note"><T s="{agent}가 함께 일한 기록을 바탕으로 진단하면 바로 반영돼요. 마음에 안 들면 언제든 뺄 수 있어요." vars={{ agent: names || 'Agent' }} /></p>
+          <p className="pdiag-note"><T s="{agent}가 함께한 작업 세션을 돌아보고 근거와 함께 평가하면 바로 반영돼요. 마음에 안 들면 언제든 뺄 수 있어요." vars={{ agent: names || 'Agent' }} /></p>
           <details className="pdiag-more">
             <summary><T>프롬프트로 직접 요청하기</T></summary>
             <PromptCopy />
@@ -116,8 +117,9 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 /** what confirming with "also update my AI list" would do (add-only, like SQL stack__set_items add_only) */
 export function aiListChanges(current: AiListItem[], suggested: AiListItem[]) {
   const added = suggested.filter((s) => !current.some((c) => same(c.label, s.label)))
-  const subscribed = suggested.filter((s) => s.subscribed && current.some((c) => same(c.label, s.label) && !c.subscribed))
-  return { added, subscribed }
+  // A160: a suggested plan only fills an AI that has none yet
+  const planned = suggested.filter((s) => s.plan && current.some((c) => same(c.label, s.label) && !c.plan))
+  return { added, planned }
 }
 
 /** the agent's pending diagnosis on /me/card: everything it submitted, then 확정 / 버리기 */
@@ -126,7 +128,7 @@ export function DiagnosisDraft({ draft, aiList, hasResult, onDone }: { draft: Ca
   const locale = useLocale()
   const c = ARCHETYPE_COPY[draft.primary]
   const changes = aiListChanges(aiList, draft.items)
-  const hasChanges = changes.added.length + changes.subscribed.length > 0
+  const hasChanges = changes.added.length + changes.planned.length > 0
   const [apply, setApply] = useState(hasChanges)
   const [busy, setBusy] = useState<'confirm' | 'discard' | null>(null)
   const act = async (kind: 'confirm' | 'discard') => {
@@ -162,13 +164,13 @@ export function DiagnosisDraft({ draft, aiList, hasResult, onDone }: { draft: Ca
           <ul className="pcard-chips">
             {draft.items.map((i) => {
               const isNew = changes.added.includes(i)
-              const isSub = changes.subscribed.includes(i)
+              const isSub = changes.planned.includes(i)
               return (
                 <li key={i.label} className={`pcard-chip${i.subscribed ? ' pcard-chip-sub' : ''}`}>
                   {i.label}
-                  <span className="pcard-chip-kind">{i.subscribed ? t('구독 중') : t('사용 중')}</span>
+                  {i.plan ? <PlanText plan={i.plan} t={t} /> : null}
                   {isNew && <span className="ptools-diff"><T>새로 추가</T></span>}
-                  {isSub && <span className="ptools-diff"><T>구독 표시 바뀜</T></span>}
+                  {isSub && <span className="ptools-diff"><T>요금제 추가</T></span>}
                 </li>
               )
             })}
@@ -176,7 +178,7 @@ export function DiagnosisDraft({ draft, aiList, hasResult, onDone }: { draft: Ca
           {hasChanges ? (
             <label className="pdraft-apply">
               <input type="checkbox" checked={apply} onChange={(e) => setApply(e.target.checked)} />
-              <span><T s="내 ‘활용하는 AI’ 목록에도 반영 (새 항목 {added}개 추가, 구독 표시 {subs}개)" vars={{ added: String(changes.added.length), subs: String(changes.subscribed.length) }} /> <small><T>지우는 항목은 없어요.</T></small></span>
+              <span><T s="내 ‘활용하는 AI’ 목록에도 반영 (새 항목 {added}개 추가, 요금제 {subs}개)" vars={{ added: String(changes.added.length), subs: String(changes.planned.length) }} /> <small><T>지우는 항목은 없어요.</T></small></span>
             </label>
           ) : (
             <p className="pdraft-note"><T>이미 내 AI 목록에 모두 있어요.</T></p>

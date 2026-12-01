@@ -34,8 +34,8 @@ export const FUN_TESTS: readonly FunTest[] = [
     thumbs: ARCHETYPES,
     membersOnlyResult: true,
     agent: {
-      tools: ['profile_card_questions', 'profile_card_submit', 'profile_card_diagnose_guide', 'profile_card_submit_diagnosis', 'profile_card_get'],
-      note: 'Survey: profile_card_questions then profile_card_submit (needs the owner to allow it on /me/card). Or diagnose from your work together: profile_card_diagnose_guide then profile_card_submit_diagnosis (a pending draft the owner confirms). profile_card_get shows the result and share link.',
+      tools: ['profile_card_diagnose_guide', 'profile_card_submit_diagnosis', 'profile_card_get'],
+      note: "Your owner takes the survey themselves (start URL). Your part is different: help assess their builder type from your real past sessions and conversations with them — profile_card_diagnose_guide, then profile_card_submit_diagnosis with per-type scores and the evidence you saw (applied at once when they asked for it, else a draft they confirm). It is blended 50/50 with their survey. Do not answer the survey on their behalf. profile_card_get shows the result and share link.",
     },
   },
 ]

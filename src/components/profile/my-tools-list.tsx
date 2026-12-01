@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { GripVertical } from 'lucide-react'
 import { toast } from 'sonner'
@@ -13,37 +13,45 @@ import { tn } from '@/i18n/client'
 
 type MyTool = { id: string; name: string; iconUrl: string | null; href: string; typeLabel: string; users: number }
 
+/** keyboard moves save once the arrows pause */
+const SAVE_DELAY_MS = 600
+
 /**
- * '내가 쓰는 것' on a profile. The owner gets 순서 바꾸기 (A90): drag a card with the mouse, or
- * long-press then drag on touch (A94), or arrow keys on a focused card; 완료 saves the order
- * (tool_users.position, 0126), which every list follows.
+ * '내가 쓰는 것' on a profile. 40c9a12b: no separate 순서 바꾸기 mode — the owner moves the cards themselves, the same
+ * way as the profile chips (useDragSort, A90/A94): drag with the mouse, long-press then drag on touch, or arrow keys
+ * on a focused card. Each drop saves the order (tool_users.position, 0126); a tap still opens the tool.
  */
 export function MyToolsList({ tools: initial, editable }: { tools: MyTool[]; editable: boolean }) {
   const router = useRouter()
-  const [draft, setTools] = useState(initial)
-  const [sorting, setSortingState] = useState(false)
-  // the server list while viewing; a draft copy while sorting
-  const tools = sorting ? draft : initial
-  const setSorting = (on: boolean) => {
-    if (on) setTools(initial)
-    setSortingState(on)
-  }
-  const [busy, setBusy] = useState(false)
+  const hintId = useId()
+  const [draft, setDraft] = useState<MyTool[] | null>(null)
+  const sameOrder = (a: MyTool[], b: MyTool[]) => a.length === b.length && a.every((t, i) => t.id === b[i].id)
+  // the draft shows until the server order catches up
+  const tools = draft && !sameOrder(draft, initial) ? draft : initial
   const latest = useRef(tools)
   useEffect(() => { latest.current = tools }, [tools])
-  const sort = useDragSort('my-tools', (from, to) => setTools((cur) => moveItem(cur, from, to)), () => {})
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  const sortable = editable && initial.length > 1
 
-  async function done() {
-    const changed = latest.current.some((t, i) => t.id !== initial[i]?.id)
-    if (!changed) return setSorting(false)
-    setBusy(true)
-    const res = await fetch('/api/profile/tools-order', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: latest.current.map((t) => t.id) }) }).catch(() => null)
-    setBusy(false)
-    if (!res?.ok) return toast.error(tn('순서를 저장하지 못했어요.'))
-    toast.success(tn('순서를 저장했어요'))
-    setSorting(false)
+  async function save() {
+    const next = latest.current
+    if (sameOrder(next, initial)) return
+    const res = await fetch('/api/profile/tools-order', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: next.map((t) => t.id) }) }).catch(() => null)
+    if (!res?.ok) {
+      setDraft(null)
+      return toast.error(tn('순서를 저장하지 못했어요.'))
+    }
     router.refresh()
   }
+  const sort = useDragSort(
+    'my-tools',
+    (from, to) => setDraft((cur) => moveItem(cur && !sameOrder(cur, initial) ? cur : initial, from, to)),
+    () => {
+      if (timer.current) clearTimeout(timer.current)
+      timer.current = setTimeout(() => void save(), SAVE_DELAY_MS)
+    },
+  )
 
   const meta = (t: MyTool) => (
     <span className="min-w-0">
@@ -57,35 +65,30 @@ export function MyToolsList({ tools: initial, editable }: { tools: MyTool[]; edi
 
   return (
     <>
-      {editable && tools.length > 1 && (
-        <div className="my-tools-bar">
-          {sorting ? (
-            <>
-              <span className="text-[12px] text-n-888"><T>끌어서 옮겨요 · 터치는 길게 누른 뒤 끌어요</T></span>
-              <button type="button" className="btn btn-primary btn-sm rounded-full min-h-[32px]" onClick={() => void done()} disabled={busy}>
-                {busy ? <T>저장 중…</T> : <T>완료</T>}
-              </button>
-            </>
-          ) : (
-            <button type="button" className="text-xs text-link min-h-[32px]" onClick={() => setSorting(true)}><T>순서 바꾸기</T></button>
-          )}
-        </div>
+      {sortable && (
+        <p id={hintId} className="my-tools-hint"><T>카드를 끌어서 순서를 바꿀 수 있어요 · 터치는 길게 누른 뒤 끌고, 키보드는 화살표 키</T></p>
       )}
-      <ul className={`profile-tools${sorting ? ' is-sorting-list' : ''}`} style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))' }}>
+      <ul className={`profile-tools${sortable ? ' is-sortable' : ''}`} style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))' }}>
         {tools.map((t, i) => (
-          <li key={t.id} className={`min-w-0${sorting && sort.dragIdx === i ? ' pe-dragging' : ''}`} {...(sorting ? sort.item(i) : {})}>
-            {sorting ? (
-              <div className="profile-tool my-tool-sort min-w-0" tabIndex={0} data-sort-focus aria-keyshortcuts="ArrowUp ArrowDown">
-                <span className="my-tool-grip" aria-hidden><GripVertical className="w-4 h-4" /></span>
-                <ToolIcon name={t.name} iconUrl={t.iconUrl} dim="w-9 h-9" />
-                {meta(t)}
-              </div>
-            ) : (
-              <Link href={t.href} className="profile-tool min-w-0">
-                <ToolIcon name={t.name} iconUrl={t.iconUrl} dim="w-9 h-9" />
-                {meta(t)}
-              </Link>
-            )}
+          <li key={t.id} className={`min-w-0${sortable && sort.dragIdx === i ? ' pe-dragging' : ''}`} {...(sortable ? sort.item(i) : {})}>
+            <Link
+              href={t.href}
+              className={`profile-tool min-w-0${sortable ? ' my-tool-sort' : ''}`}
+              {...(sortable
+                ? {
+                    'data-sort-focus': '',
+                    'aria-keyshortcuts': 'ArrowUp ArrowDown ArrowLeft ArrowRight',
+                    'aria-describedby': hintId,
+                    draggable: false,
+                    onDragStart: (e: React.DragEvent) => e.preventDefault(),
+                    onClick: (e: React.MouseEvent) => { if (sort.wasDrag()) e.preventDefault() },
+                  }
+                : {})}
+            >
+              {sortable && <span className="my-tool-grip" aria-hidden><GripVertical className="w-4 h-4" /></span>}
+              <ToolIcon name={t.name} iconUrl={t.iconUrl} dim="w-9 h-9" />
+              {meta(t)}
+            </Link>
           </li>
         ))}
       </ul>

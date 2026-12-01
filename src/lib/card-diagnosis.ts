@@ -52,7 +52,7 @@ export function parseDiagnosisInput(args: Record<string, unknown>): { ok: Diagno
   if (evidence.some(hasPrivateBits)) return { error: 'evidence must summarize behaviour only: remove emails, links, phone numbers and @handles (and any names of other people).' }
   if (new Set(evidence.map((e) => e.toLowerCase())).size !== evidence.length) return { error: 'evidence bullets must be different from each other.' }
   const items = args.items === undefined || args.items === null ? [] : toolItems(args.items)
-  if (items === 'invalid' || items === null) return { error: 'items must be up to 40 {label, subscribed} objects, each label 1-60 characters.' }
+  if (items === 'invalid' || items === null) return { error: 'items must be up to 40 {label, plan} objects, each label 1-60 characters.' }
   if (!isConfidence(args.confidence)) return { error: 'confidence must be "low", "mid" or "high".' }
   const name = typeof args.agentName === 'string' ? args.agentName.trim() : ''
   if (name.length > DIAG.agentNameMax) return { error: `agentName must be ${DIAG.agentNameMax} characters or fewer.` }
@@ -61,7 +61,7 @@ export function parseDiagnosisInput(args: Record<string, unknown>): { ok: Diagno
 
 /** the prompt a member pastes into their connected agent */
 export const DIAGNOSE_PROMPT: Record<'ko' | 'en', string> = {
-  ko: 'AI쓰발 MCP의 profile_card_diagnose_guide를 읽고, 우리가 함께 일한 내용을 바탕으로 내 유형을 진단해서 profile_card_submit_diagnosis로 제출해줘. 비공개 내용은 인용하지 말고 요약만 해 줘.',
-  en: "Read profile_card_diagnose_guide on the AI쓰발 MCP, diagnose my type from the work we've done together, and submit it with profile_card_submit_diagnosis. Summarize only; don't quote anything private.",
+  ko: 'AI쓰발 MCP의 profile_card_diagnose_guide를 읽고, 지금까지 우리가 함께한 작업 세션과 대화를 돌아보면서 내 빌더 유형 평가를 도와줘. 설문 답을 대신 고르는 게 아니라, 내가 실제로 일한 방식을 근거로 유형마다 점수를 매기고 근거를 요약해서 profile_card_submit_diagnosis로 제출해 줘. 비공개 내용은 인용하지 말고 요약만 해 줘.',
+  en: "Read profile_card_diagnose_guide on the AI쓰발 MCP, then look back over our past work sessions and conversations to help assess my builder type. Don't answer the survey for me: score each type from how I actually worked, summarize the evidence, and submit it with profile_card_submit_diagnosis. Summarize only; don't quote anything private.",
 }
 export const MCP_CONNECT_HREF = '/agents/connect?from=card'

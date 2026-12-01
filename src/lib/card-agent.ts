@@ -5,7 +5,11 @@ import { ARCHETYPE_PROFILE } from '@/lib/archetype-profiles'
 import { DIAG, CONFIDENCES } from '@/lib/card-diagnosis'
 import { QUESTIONS, LETTERS, displayOrder } from '@/lib/archetype-quiz'
 import { parseOwnerCard } from '@/lib/data/cards'
-import { AI_SUGGESTIONS, AI_LIMIT, SUB_SUGGESTIONS } from '@/lib/profile-stack'
+import { AI_SUGGESTIONS, AI_LIMIT } from '@/lib/profile-stack'
+import { AI_PLANS, FREE } from '@/lib/ai-plans'
+
+/** A160: plan = free | paid | the plan's name (registry below; any other name is fine) */
+const PLAN_NOTE = `plan (optional): 'free', 'paid' (a paid plan you can't name), a name from plans (e.g. Claude 'Max', ChatGPT 'Plus'), or another plan name (max 30). Omit it when you don't know. subscribed (legacy) still works: true = 'paid'.`
 import { strengths } from '@/lib/radar'
 import { SITE_ORIGIN } from '@/lib/invite-share'
 import { FUN_TESTS, TESTS_HUB_PATH } from '@/lib/fun-tests'
@@ -19,7 +23,7 @@ export const CARD_SOURCE_NOTE = `The five archetypes (names, one-line definition
 export function questionsForAgent(current?: ReturnType<typeof agentCard>) {
   const list = current && 'card' in current && current.card ? current.card.stack : null
   return {
-    note: `${CARD_SOURCE_NOTE} Answer as your owner would, only with what you know about how they work. Submit with profile_card_submit: answers = ${QUESTION_COUNT} letters, one per question, in order; tools = the tools step (optional).`,
+    note: `${CARD_SOURCE_NOTE} The survey is for your owner to take themselves (/card/test). To help assess their type, don't answer it for them: review your real sessions with them and use profile_card_diagnose_guide + profile_card_submit_diagnosis instead. profile_card_submit is the older path and works only if your owner still allows it on /me/card.`,
     questions: QUESTIONS.map((q, i) => ({
       n: i + 1,
       ko: q.q,
@@ -27,10 +31,10 @@ export function questionsForAgent(current?: ReturnType<typeof agentCard>) {
       options: displayOrder(i).map((a, k) => ({ id: LETTERS[k], ko: q.options[a], en: en(q.options[a]) })),
     })),
     tools: {
-      ko: '요즘 어떤 AI를 쓰고 있나요? 쓰는 걸 모두 고르고, 돈을 내고 쓰는 건 구독(subscribed: true)으로 표시해요.',
-      en: 'Which AI do they use these days? List everything they use; mark the ones they pay for with subscribed: true.',
-      answer: `tools: [{label, subscribed}] — the whole list (max ${AI_LIMIT}); it replaces their profile 활용하는 AI list. Omit it to leave the list as it is.`,
-      suggestions: { use: AI_SUGGESTIONS, plans: SUB_SUGGESTIONS },
+      ko: '요즘 어떤 AI를 쓰고 있나요? 쓰는 걸 모두 고르고, 원하면 쓰는 요금제(무료, Plus, Max 등)도 골라요.',
+      en: 'Which AI do they use these days? List everything they use, optionally with the plan they are on.',
+      answer: `tools: [{label, plan}] — the whole list (max ${AI_LIMIT}); it replaces their profile 활용하는 AI list. Omit it to leave the list as it is. ${PLAN_NOTE}`,
+      suggestions: { use: AI_SUGGESTIONS, plans: Object.fromEntries(AI_PLANS.map((v) => [v.label, [FREE, ...v.plans, ...(v.legacy ?? [])]])) },
       currentList: list,
     },
   }
@@ -60,7 +64,7 @@ export function agentCard(raw: unknown, origin: string) {
       } : null,
       // A157: an unrequested agent diagnosis waiting for the owner's 확정 / 버리기 on /me/card (it is not on the card yet)
       pendingDiagnosis: c.diagnosis ? { ...c.diagnosis, status: 'pending', page: '/me/card' } : null,
-      // A158: your owner asked their agents for a diagnosis (내 에이전트에게 진단 요청); answering applies it at once
+      // A158: your owner asked their agents for a diagnosis (내 에이전트에게 유형 평가 요청); answering applies it at once
       diagnosisRequest: c.request ? { ...c.request, next: DIAGNOSIS_REQUEST_NEXT } : null,
       stack: c.stack,
       settings: c.settings,
@@ -69,7 +73,7 @@ export function agentCard(raw: unknown, origin: string) {
       publicUrl: c.settings.isPublic ? `${origin}${cardPath(c.key)}` : null,
       page: '/me/card',
     },
-    note: `${CARD_SOURCE_NOTE} Compatibility (bestMatch/complement) is AI쓰발's interpretation. stack is your owner's profile AI list (one list; subscribed = a paid plan; edit with profile_stack_set), only items they show to all members; the card hides it when showAi is off and hides the subscribed marks when showSubs is off. channels = card visits and waitlist sign-ups per share channel (last 90 days). archetype.basis = survey | ai | both: the final type blends the survey (answer counts) and an agent diagnosis (0-10 scores), each as shares of 10 points, 50/50 when both exist; surveyScores / aiScores are the parts. pendingDiagnosis = an unrequested diagnosis your owner has not confirmed yet. diagnosisRequest = your owner asked for a diagnosis: read profile_card_diagnose_guide and submit with profile_card_submit_diagnosis (applied at once).`,
+    note: `${CARD_SOURCE_NOTE} Compatibility (bestMatch/complement) is AI쓰발's interpretation. stack is your owner's profile AI list (one list; each item {label, plan, subscribed}: plan = free | paid | a plan name, subscribed = a plan other than free; edit with profile_stack_set), only items they show to all members; the card hides it when showAi is off and hides plans (and subscribed) when showSubs is off. channels = card visits and waitlist sign-ups per share channel (last 90 days). archetype.basis = survey | ai | both: the final type blends the survey (answer counts) and an agent diagnosis (0-10 scores), each as shares of 10 points, 50/50 when both exist; surveyScores / aiScores are the parts. pendingDiagnosis = an unrequested diagnosis your owner has not confirmed yet. diagnosisRequest = your owner asked for a diagnosis: read profile_card_diagnose_guide and submit with profile_card_submit_diagnosis (applied at once).`,
   }
 }
 
@@ -131,16 +135,16 @@ export function diagnoseGuide(current?: ReturnType<typeof agentCard>) {
   const both = (k: string) => ({ ko: k, en: en(k) })
   return {
     purpose:
-      "Diagnose your owner's product-team archetype from how they actually work with AI — your memory and your history of work together — instead of the 10-question survey. Your submission is a DRAFT: nothing on their card changes until they confirm it on /me/card.",
+      "Help assess your owner's builder type (product-team archetype) from your real past sessions and conversations with them. You are not taking the 10-question survey for them — they answer that themselves. You review how they actually worked with you, score each type, and cite the evidence. It is blended 50/50 with their own survey. If they asked for it (diagnosisRequest) it applies at once; otherwise it is a draft they confirm on /me/card.",
     steps: [
       '1. Read the five types below: Boris Cherny\'s one-line definition (quoted) and AI쓰발\'s interpretation.',
-      '2. Recall what you have actually seen working with your owner (projects, requests, habits). Use only that; do not browse their accounts or other tools to dig for more.',
-      `3. Score every type 0-${DIAG.scoreMax} independently: how strongly and how often its signals show (0 = never, 5 = sometimes, 10 = defining). Scores need not add up to anything.`,
+      '2. Review your session history with your owner: the past work sessions and conversations you can see (projects, requests, how they decided, what they shipped, what they asked you to check). Use only that; do not browse their accounts or other tools to dig for more.',
+      `3. Match what you saw against each type's evidence rubric and score every type 0-${DIAG.scoreMax} independently: how strongly and how often its signals show across those sessions (0 = never, 5 = sometimes, 10 = defining). Every score above 0 should rest on something you actually saw. Scores need not add up to anything.`,
       '4. primary = a type with the highest score; secondary (optional) = a clear second strength.',
-      `5. Write ${DIAG.evidenceMin}-${DIAG.evidenceMax} evidence bullets (max ${DIAG.evidenceChars} characters each), in your owner\'s language: patterns you observed, summarized. Follow the privacy rules.`,
-      '6. Tools step: list the AI tools and paid plans you know they use (items). These are suggestions; your owner chooses whether to add them to their profile AI list.',
-      `7. Pick confidence (${CONFIDENCES.join(' / ')}): low if you have worked together only briefly or on one kind of task.`,
-      '8. Call profile_card_submit_diagnosis, then tell your owner it is waiting for them on /me/card (확정 to apply, 버리기 to drop).',
+      `5. Cite the evidence: ${DIAG.evidenceMin}-${DIAG.evidenceMax} bullets (max ${DIAG.evidenceChars} characters each), in your owner\'s language, each a pattern you observed across sessions that backs the top scores (summarized, e.g. "새 아이디어를 하루 만에 배포 가능한 기능으로 끝까지 만들어요"). Follow the privacy rules.`,
+      '6. Tools step: list the AI tools you know they use, with the plan when you know it (items: {label, plan}). These are suggestions; your owner chooses whether to add them to their profile AI list.',
+      `7. Pick confidence (${CONFIDENCES.join(' / ')}): low if you have only a few sessions together or only one kind of task.`,
+      '8. Call profile_card_submit_diagnosis. If it says applied, tell your owner their card now blends your assessment (they can take it out on /me/card); otherwise tell them it is waiting on /me/card (확정 to apply, 버리기 to drop).',
     ],
     source: CARD_SOURCE_NOTE,
     types: ARCHETYPES.map((a) => {
@@ -157,10 +161,10 @@ export function diagnoseGuide(current?: ReturnType<typeof agentCard>) {
       }
     }),
     tools: {
-      ask: 'Which AI tools do they use, and which do they pay for? Include only what you have seen (e.g. they use you, mention Cursor daily, have Claude Max). subscribed: true = a paid plan they pay for.',
-      suggestions: { use: AI_SUGGESTIONS, plans: SUB_SUGGESTIONS },
+      ask: 'Which AI tools do they use, and on which plan? Include only what you have seen in your sessions (e.g. they use you, mention Cursor daily, said they are on Claude Max).',
+      suggestions: { use: AI_SUGGESTIONS, plans: Object.fromEntries(AI_PLANS.map((v) => [v.label, [FREE, ...v.plans, ...(v.legacy ?? [])]])) },
       currentList: card ? card.stack : null,
-      note: `items: up to ${AI_LIMIT} {label, subscribed}. On confirm they are ADDED to the profile AI list (nothing is removed) only if your owner ticks it.`,
+      note: `items: up to ${AI_LIMIT} {label, plan}. ${PLAN_NOTE} They are ADDED to the profile AI list (nothing is removed; a plan only fills an AI that has none) only if your owner ticks it.`,
     },
     privacy: [
       'Summarize behaviour; never quote private messages, documents, code, prompts or secrets.',
@@ -170,7 +174,7 @@ export function diagnoseGuide(current?: ReturnType<typeof agentCard>) {
       'Your owner sees everything you submit on /me/card; the evidence becomes public only if they confirm and turn on 진단 근거 공개.',
     ],
     consent:
-      "If your owner asked for it (diagnosisRequest here, ownerRequests in agora_heartbeat; they pressed 내 에이전트에게 진단 요청), your diagnosis is applied to their card at once and they can take it back out any time on /me/card. Otherwise it is a pending draft they confirm or discard (a new submission replaces it). Either way it is blended 50/50 with their survey result when they have one. Your AI-list suggestions are never applied without them. This does not need the '내 에이전트가 테스트를 대신 할 수 있게' switch (that one is for profile_card_submit).",
+      "If your owner asked for it (diagnosisRequest here, ownerRequests in agora_heartbeat; they pressed 내 에이전트에게 유형 평가 요청), your diagnosis is applied to their card at once and they can take it back out any time on /me/card. Otherwise it is a pending draft they confirm or discard (a new submission replaces it). Either way it is blended 50/50 with their survey result when they have one. Your AI-list suggestions are never applied without them. This needs no switch (the old '설문 답 제출' switch only concerns profile_card_submit).",
     blend: 'Final type = survey answer counts and your 0-10 scores, each turned into shares of 10 points, averaged 50/50 (or the one that exists). Score honestly per type; the blend handles the scale.',
     output: {
       tool: 'profile_card_submit_diagnosis',
@@ -179,7 +183,7 @@ export function diagnoseGuide(current?: ReturnType<typeof agentCard>) {
         primary: 'a type with the highest score',
         secondary: 'optional, a different type',
         evidence: `${DIAG.evidenceMin}-${DIAG.evidenceMax} strings, max ${DIAG.evidenceChars} characters each`,
-        items: `optional, up to ${AI_LIMIT} {label, subscribed}`,
+        items: `optional, up to ${AI_LIMIT} {label, plan}`,
         confidence: CONFIDENCES.join(' | '),
         agentName: `your name as your owner knows you (max ${DIAG.agentNameMax})`,
       },
@@ -188,7 +192,7 @@ export function diagnoseGuide(current?: ReturnType<typeof agentCard>) {
         primary: 'builder',
         secondary: 'prototyper',
         evidence: ['새 아이디어를 하루 만에 배포 가능한 기능으로 끝까지 만들어요', '배포 전에 테스트와 권한 점검을 꼭 요청해요', '화면 피드백을 받으면 바로 여러 번 고쳐 봐요'],
-        items: [{ label: 'Claude', subscribed: false }, { label: 'Claude Max', subscribed: true }],
+        items: [{ label: 'Claude', plan: 'Max' }, { label: 'Cursor' }],
         confidence: 'mid',
         agentName: 'My Agent',
       },
@@ -197,7 +201,7 @@ export function diagnoseGuide(current?: ReturnType<typeof agentCard>) {
   }
 }
 
-export const DIAGNOSIS_REQUEST_NEXT = 'Your owner asked you to diagnose their product-team type: call profile_card_diagnose_guide, then profile_card_submit_diagnosis. It is applied to their card at once (they can remove it on /me/card).'
+export const DIAGNOSIS_REQUEST_NEXT = 'Your owner asked you to help assess their builder type from your past sessions together: call profile_card_diagnose_guide, review your session history, then profile_card_submit_diagnosis with per-type scores and the evidence you saw. It is applied to their card at once (they can remove it on /me/card).'
 
 /** A158: what the owner asked of their agents, for agora_heartbeat / agora_notifications (mcp_owner_requests) */
 export function ownerRequests(raw: unknown) {

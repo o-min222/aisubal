@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
-import { Camera, Check, ChevronRight, CreditCard, Link2, Loader2, Lock, Plus, Users, Bot, Eye, X } from 'lucide-react'
+import { Camera, Check, ChevronRight, Link2, Loader2, Lock, Plus, Users, Bot, Eye, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { UserAvatar } from '@/components/user-avatar'
 import { ServiceIcon } from '@/components/service-chip'
@@ -16,7 +16,9 @@ import { LinkIcon } from '@/components/profile/link-icon'
 import { Picker, type Item, type StackEditorInitial } from '@/components/profile/stack-editor'
 import type { ProfileFormMember } from '@/components/profile/profile-form'
 import { LINK_KINDS, LINK_VISIBILITY, normalizeHandle, validateDisplayName, validateHandle, type ProfileLink } from '@/lib/profile-rules'
-import { AI_LIST_SUGGESTIONS, STACK_GROUP_LABEL, isPaidPlan, moveItem, skillsPayload, stackLimit, type StackGroup } from '@/lib/profile-stack'
+import { AI_LIST_SUGGESTIONS, STACK_GROUP_LABEL, moveItem, skillsPayload, stackLimit, type StackGroup } from '@/lib/profile-stack'
+import { PlanPicker, PlanText } from '@/components/profile/plan-picker'
+import { normalizePlanItem } from '@/lib/ai-plans'
 import { useDragSort } from '@/hooks/use-drag-sort'
 import { piiWarning } from '@/lib/pii'
 import { T } from '@/i18n/t'
@@ -148,8 +150,8 @@ export function ProfileCardEditor({
   async function putStack(nextGroups = groups, nextVis = vis) {
     mark('saving')
     try {
-      // A156: one AI list; each item keeps its 구독 flag and any lock the merge gave it
-      const strip = (l: Item[]) => l.map(({ label, entryId, visibility, subscribed }) => ({ label, entryId, visibility: visibility ?? null, subscribed: subscribed === true }))
+      // A156/A160: one AI list; each item keeps its plan and any lock the merge gave it
+      const strip = (l: Item[]) => l.map(({ label, entryId, visibility, plan }) => ({ label, entryId, visibility: visibility ?? null, plan: plan ?? null }))
       const res = await fetch('/api/profile/stack', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -172,8 +174,15 @@ export function ProfileCardEditor({
   function addItem(g: StackGroup, i: Item) {
     const list = groups[g]
     if (list.length >= stackLimit(g)) return toast.error(tn('{n}개까지 추가할 수 있어요.', { n: stackLimit(g) }))
-    if (list.some((x) => (i.entryId && x.entryId === i.entryId) || norm(x.label) === norm(i.label))) return
-    setGroup(g, [...list, { ...i, visibility: null, ...(g === 'ai' ? { subscribed: isPaidPlan(i.label) } : {}) }])
+    // A160: picking a plan name ('Claude Max') adds Claude with that plan (or sets the plan on the Claude already there)
+    const n = g === 'ai' ? normalizePlanItem({ label: i.label }) : null
+    const item = n ? { ...i, label: n.label, plan: n.plan, subscribed: n.subscribed } : i
+    const hit = list.findIndex((x) => (item.entryId && x.entryId === item.entryId) || norm(x.label) === norm(item.label))
+    if (hit >= 0) {
+      if (n?.plan && !list[hit].plan) setGroup(g, list.map((x, j) => (j === hit ? { ...x, plan: n.plan, subscribed: n.subscribed } : x)))
+      return
+    }
+    setGroup(g, [...list, { ...item, visibility: null }])
   }
   // A90/A94: reorder — live while dragging (mouse drag, touch long-press, arrow keys), saved once on drop
   const latest = useRef(groups)
@@ -257,23 +266,19 @@ export function ProfileCardEditor({
             const on = armed === key
             return (
               <li key={key} {...sort.item(idx)} className={sort.dragIdx === idx ? 'pe-dragging' : undefined}>
-                <span className={`mc-chip pe-chip${on ? ' on' : ''}`} data-pe-chip={on ? '' : undefined}>
+                <span className={`mc-chip pe-chip${on ? ' on' : ''}${g === 'ai' && it.plan ? ' has-plan' : ''}`} data-pe-chip={on ? '' : undefined}>
                   <button type="button" className="pe-chip-btn" data-sort-focus aria-expanded={on} aria-keyshortcuts={list.length > 1 ? 'ArrowLeft ArrowRight' : undefined} onClick={() => !sort.wasDrag() && setArmed(on ? null : key)} aria-label={tx('{label} 삭제 버튼 보기', { label: it.label })}>
                     <ServiceIcon label={it.label} iconUrl={it.iconUrl} />
                     <span className="svc-label">{it.label}</span>
-                    {g === 'ai' && it.subscribed && <span className="svc-sub-badge"><T>구독 중</T></span>}
+                    {g === 'ai' && <PlanText plan={it.plan} t={tx} />}
                   </button>
                   {on && g === 'ai' && (
-                    <button
-                      type="button"
-                      className={`pe-chip-sub${it.subscribed ? ' is-on' : ''}`}
-                      data-sort-ignore
-                      aria-pressed={it.subscribed === true}
-                      aria-label={tx('{label} 구독 중 표시', { label: it.label })}
-                      onClick={() => setGroup(g, list.map((x, j) => (j === idx ? { ...x, subscribed: !x.subscribed } : x)))}
-                    >
-                      <CreditCard className="w-3 h-3" /> <T>구독 중</T>
-                    </button>
+                    <PlanPicker
+                      compact
+                      label={it.label}
+                      plan={it.plan}
+                      onChange={(plan) => setGroup(g, list.map((x, j) => (j === idx ? { ...x, plan, subscribed: plan !== null && plan !== 'free' } : x)))}
+                    />
                   )}
                   {on && (
                     <button
@@ -422,14 +427,14 @@ export function ProfileCardEditor({
               taken={groups[adding].map((i) => i.label)}
               skillsOnly={adding === 'skills'}
               suggestions={adding === 'ai' ? AI_LIST_SUGGESTIONS : []}
-              placeholder={adding === 'skills' ? tx('스킬·플러그인·MCP 검색') : tx('AI·구독 플랜 검색 또는 직접 입력')}
+              placeholder={adding === 'skills' ? tx('스킬·플러그인·MCP 검색') : tx('AI 검색 또는 직접 입력')}
               onPick={(i) => {
                 if (adding === 'skills' && i.entryId) void toggleUsage(i, true)
                 else addItem(adding, i)
                 setAdding(null)
               }}
             />
-            <p className="text-[12px] text-n-888 mt-2">{adding === 'skills' ? <T>갤러리에서 고르면 ‘사용 중’으로 바로 표시돼요. 목록에 없으면 직접 입력.</T> : <T>유료 플랜을 고르면 ‘구독 중’으로 표시돼요. 추가한 뒤 칩을 눌러 구독 표시를 켜고 끌 수 있어요. 목록에 없으면 직접 입력하고 Enter.</T>}</p>
+            <p className="text-[12px] text-n-888 mt-2">{adding === 'skills' ? <T>갤러리에서 고르면 ‘사용 중’으로 바로 표시돼요. 목록에 없으면 직접 입력.</T> : <T>추가한 뒤 칩을 누르면 쓰고 있는 요금제(무료, Plus, Max 등)를 고를 수 있어요. 목록에 없으면 직접 입력하고 Enter.</T>}</p>
           </div>
         )}
       </AdaptiveSheet>

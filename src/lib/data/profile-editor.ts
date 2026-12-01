@@ -14,7 +14,7 @@ export async function loadProfileEditor(m: Member) {
     listMemberTools(m.id).catch(() => []),
     listProfileAgents(m.id, m.id).catch(() => []),
   ])
-  const ai = (stack?.ai?.items ?? []).map((i) => ({ label: i.label, entryId: i.entry?.id ?? null, iconUrl: i.entry?.iconUrl ?? null, slug: i.entry?.slug, visibility: i.visibility ?? null, subscribed: i.subscribed === true }))
+  const ai = (stack?.ai?.items ?? []).map((i) => ({ label: i.label, entryId: i.entry?.id ?? null, iconUrl: i.entry?.iconUrl ?? null, slug: i.entry?.slug, visibility: i.visibility ?? null, subscribed: i.subscribed === true, plan: i.plan ?? null }))
   return {
     me: toProfileFormMember(m),
     links,

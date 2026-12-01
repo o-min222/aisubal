@@ -3,16 +3,18 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, CreditCard, Lock, Plus, RotateCcw, X } from 'lucide-react'
+import { ArrowLeft, Lock, Plus, RotateCcw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { T } from '@/i18n/t'
 import { tn, useT } from '@/i18n/client'
 import { ARCHETYPES, ARCHETYPE_COPY, ARCHETYPE_SOURCE, LOCAL_QUIZ_KEY, PAIRING_LABEL, pairing, type Archetype, type CardChannel } from '@/lib/archetypes'
-import { AI_SUGGESTIONS, AI_LIMIT, isPaidPlan } from '@/lib/profile-stack'
+import { AI_SUGGESTIONS, AI_LIMIT } from '@/lib/profile-stack'
+import { PAID, normalizePlanItem } from '@/lib/ai-plans'
+import { PlanPicker } from '@/components/profile/plan-picker'
 import { Mascot } from './mascot'
 import { AgentDiagnose } from './agent-diagnose'
 import type { CardAgents, DiagnosisRequest } from '@/lib/data/cards'
-import type { ToolItem } from '@/lib/card-tools'
+import { toolItems, type ToolItem } from '@/lib/card-tools'
 
 /** what the browser gets from the server: question text and letter options, never the type behind a letter */
 export type QuizQuestion = { id: string; q: string; options: { id: string; text: string }[] }
@@ -21,7 +23,6 @@ export type TestSharer = { key: string; name: string }
 export type LocalQuiz = { letters: string[]; items: ToolItem[] | null; from: string | null; ch: CardChannel | null; at: string }
 
 /** paid plans offered as quick picks in the tools step (the profile editor has the full list) */
-const PLAN_PICKS = ['ChatGPT Plus', 'ChatGPT Pro', 'Claude Pro', 'Claude Max', 'Cursor Pro', 'Google AI Pro', 'SuperGrok', 'Perplexity Pro', 'GitHub Copilot Pro', 'Midjourney Standard']
 const norm = (s: string) => s.trim().toLowerCase()
 
 const readRaw = () => {
@@ -166,45 +167,52 @@ function Progress({ step, total, onBack }: { step: number; total: number; onBack
 }
 
 /** the interview's last step: which AI they use and pay for (chips + free text). Members start from their profile list. */
+/** prefill → one row per AI with its plan (same rules as the server: plan-as-label splits, duplicates merge) */
+function planList(prefill: ToolItem[] | null): ToolItem[] {
+  const r = toolItems(prefill)
+  return Array.isArray(r) ? r.map((i) => ({ ...i, plan: i.plan !== undefined ? i.plan : i.subscribed ? PAID : null })) : []
+}
+
 function ToolsStep({ signedIn, prefill, busy, onBack, onDone }: { signedIn: boolean; prefill: ToolItem[] | null; busy: boolean; onBack: () => void; onDone: (items: ToolItem[] | null) => void }) {
   const t = useT()
-  const [items, setItems] = useState<ToolItem[]>(prefill ?? [])
+  // A160: the profile list (or saved answers) may still hold 'ChatGPT Pro' as its own AI: show it as ChatGPT · Pro
+  const start = useMemo(() => planList(prefill), [prefill])
+  const [items, setItems] = useState<ToolItem[]>(start)
   const [text, setText] = useState('')
   const has = (label: string) => items.some((i) => norm(i.label) === norm(label))
-  const toggle = (label: string, subscribed: boolean) => {
+  const toggle = (label: string) => {
     if (has(label)) return setItems(items.filter((i) => norm(i.label) !== norm(label)))
     if (items.length >= AI_LIMIT) return void toast.error(tn('{n}개까지 추가할 수 있어요.', { n: AI_LIMIT }))
-    setItems([...items, { label, subscribed }])
+    setItems([...items, { label, subscribed: false, plan: null }])
   }
   const add = () => {
-    const label = text.replace(/\s+/g, ' ').trim().slice(0, 60)
-    if (!label) return
-    if (!has(label)) toggle(label, isPaidPlan(label))
+    const raw = text.replace(/\s+/g, ' ').trim().slice(0, 60)
+    if (!raw) return
+    // A160: 'Claude Max' typed → Claude with the Max plan
+    const n = normalizePlanItem({ label: raw })
+    if (has(n.label)) setItems(items.map((i) => (norm(i.label) === norm(n.label) && !i.plan ? { ...i, plan: n.plan, subscribed: n.subscribed } : i)))
+    else if (items.length >= AI_LIMIT) toast.error(tn('{n}개까지 추가할 수 있어요.', { n: AI_LIMIT }))
+    else setItems([...items, n])
     setText('')
   }
-  const before = useMemo(() => new Map((prefill ?? []).map((i) => [norm(i.label), i])), [prefill])
-  const removed = (prefill ?? []).filter((p) => !has(p.label))
-  const extraPicks = items.filter((i) => !AI_SUGGESTIONS.includes(i.label) && !PLAN_PICKS.includes(i.label))
+  const setPlan = (i: ToolItem, plan: string | null) => setItems(items.map((x) => (x === i ? { ...x, plan, subscribed: plan !== null && plan !== 'free' } : x)))
+  const before = useMemo(() => new Map(start.map((i) => [norm(i.label), i])), [start])
+  const removed = start.filter((p) => !has(p.label))
+  const extraPicks = items.filter((i) => !AI_SUGGESTIONS.includes(i.label))
 
   return (
     <div className="ptest-q ptools">
       <Progress step={10} total={11} onBack={onBack} />
       <h2 className="ptest-question"><T>요즘 어떤 AI를 쓰고 있나요?</T></h2>
-      <p className="ptools-sub"><T>쓰는 걸 모두 고르고, 돈을 내고 쓰는 건 ‘구독’도 켜 주세요. 목록에 없으면 직접 입력해요.</T></p>
+      <p className="ptools-sub"><T>쓰는 걸 모두 고르고, 원하면 쓰는 요금제도 골라 주세요. 목록에 없으면 직접 입력해요.</T></p>
 
       <h3 className="pcard-label"><T>AI 도구</T></h3>
       <ul className="ptools-chips">
         {AI_SUGGESTIONS.map((label) => (
-          <li key={label}><button type="button" aria-pressed={has(label)} className={`ptools-chip${has(label) ? ' is-on' : ''}`} onClick={() => toggle(label, false)}>{label}</button></li>
-        ))}
-      </ul>
-      <h3 className="pcard-label"><T>구독 중인 플랜</T></h3>
-      <ul className="ptools-chips">
-        {PLAN_PICKS.map((label) => (
-          <li key={label}><button type="button" aria-pressed={has(label)} className={`ptools-chip is-plan${has(label) ? ' is-on' : ''}`} onClick={() => toggle(label, true)}><CreditCard className="w-3.5 h-3.5" />{label}</button></li>
+          <li key={label}><button type="button" aria-pressed={has(label)} className={`ptools-chip${has(label) ? ' is-on' : ''}`} onClick={() => toggle(label)}>{label}</button></li>
         ))}
         {extraPicks.map((i) => (
-          <li key={i.label}><button type="button" aria-pressed className="ptools-chip is-on" onClick={() => toggle(i.label, i.subscribed)}>{i.label}</button></li>
+          <li key={i.label}><button type="button" aria-pressed className="ptools-chip is-on" onClick={() => toggle(i.label)}>{i.label}</button></li>
         ))}
       </ul>
       <form className="ptools-add" onSubmit={(e) => { e.preventDefault(); add() }}>
@@ -218,13 +226,11 @@ function ToolsStep({ signedIn, prefill, busy, onBack, onDone }: { signedIn: bool
           <ul className="ptools-list">
             {items.map((i) => {
               const prev = before.get(norm(i.label))
-              const badge = signedIn && prefill ? (!prev ? t('새로 추가') : prev.subscribed !== i.subscribed ? t('구독 표시 바뀜') : null) : null
+              const badge = signedIn && prefill ? (!prev ? t('새로 추가') : (prev.plan ?? null) !== (i.plan ?? null) ? t('요금제 바뀜') : null) : null
               return (
                 <li key={i.label}>
                   <span className="ptools-name">{i.label}{badge && <span className="ptools-diff">{badge}</span>}</span>
-                  <button type="button" aria-pressed={i.subscribed} className={`ptools-sub-toggle${i.subscribed ? ' is-on' : ''}`} onClick={() => setItems(items.map((x) => (x === i ? { ...x, subscribed: !x.subscribed } : x)))}>
-                    <CreditCard className="w-3.5 h-3.5" /> <T>구독</T>
-                  </button>
+                  <PlanPicker label={i.label} plan={i.plan} onChange={(plan) => setPlan(i, plan)} />
                   <button type="button" className="ptools-x" aria-label={t('{label} 빼기', { label: i.label })} onClick={() => setItems(items.filter((x) => x !== i))}><X className="w-4 h-4" /></button>
                 </li>
               )

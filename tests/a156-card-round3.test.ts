@@ -62,7 +62,10 @@ describe('A156 members-only result: no type in the browser', () => {
 describe('A156 tools step + one AI list', () => {
   it('tool items: trimmed, de-duplicated, capped; invalid shapes rejected', () => {
     expect(toolItems(null)).toBe(null)
-    expect(toolItems([{ label: ' Claude ' }, { label: 'claude', subscribed: true }, { label: 'Claude Max', subscribed: true }])).toEqual([{ label: 'Claude', subscribed: false }, { label: 'Claude Max', subscribed: true }])
+    // A160: 'Claude Max' is Claude on the Max plan, so it folds into Claude; a named plan beats a bare 'paid'
+    expect(toolItems([{ label: ' Claude ' }, { label: 'claude', subscribed: true }, { label: 'Claude Max', subscribed: true }])).toEqual([{ label: 'Claude', subscribed: true, plan: 'Max' }])
+    expect(toolItems([{ label: 'Cursor', subscribed: true }, { label: 'ChatGPT', plan: 'Plus' }, { label: 'Gemini', plan: 'free' }])).toEqual([{ label: 'Cursor', subscribed: true }, { label: 'ChatGPT', subscribed: true, plan: 'Plus' }, { label: 'Gemini', subscribed: false, plan: 'free' }])
+    expect(toolItems([{ label: 'Claude', plan: 3 }])).toBe('invalid')
     expect(toolItems([{ label: '' }])).toBe('invalid')
     expect(toolItems(Array.from({ length: 41 }, (_, i) => ({ label: `x${i}` })))).toBe('invalid')
   })
@@ -75,7 +78,8 @@ describe('A156 tools step + one AI list', () => {
     expect(itemsFromLists(cur, null, ['ChatGPT Plus'])).toEqual([{ label: 'Claude', subscribed: false }, { label: 'ChatGPT Plus', subscribed: true }])
   })
   it('cards parse the new stack and the old ai/subs shape', () => {
-    expect(parseCard({ memberId: 'm', key: 'k', stack: [{ label: 'Claude', subscribed: true }] })?.stack).toEqual([{ label: 'Claude', subscribed: true }])
+    expect(parseCard({ memberId: 'm', key: 'k', stack: [{ label: 'Claude', subscribed: true }] })?.stack).toEqual([{ label: 'Claude', subscribed: true, plan: null }])
+    expect(parseCard({ memberId: 'm', key: 'k', stack: [{ label: 'ChatGPT', subscribed: true, plan: 'Plus' }] })?.stack).toEqual([{ label: 'ChatGPT', subscribed: true, plan: 'Plus' }])
     expect(parseCard({ memberId: 'm', key: 'k', ai: ['Claude', 'Grok'], subs: ['claude', 'Claude Max'] })?.stack).toEqual([{ label: 'Claude', subscribed: true }, { label: 'Grok', subscribed: false }, { label: 'Claude Max', subscribed: true }])
   })
   it('agents get the same tools step', () => {

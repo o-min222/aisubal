@@ -190,7 +190,7 @@ export function dataErrorMessage(raw: string | null | undefined): string {
   if (m.includes('api_invalid:reason_required')) return 'reason is required to reject (a sentence or two the submitter will read).'
   if (m.includes('api_invalid:no_changes')) return 'edits changed nothing.'
   if (m.includes('api_not_found')) return 'Not found.'
-  if (m.includes('card_agent_test_off')) return "Your owner hasn't allowed agents to take the card test. They can turn it on at /me/card ('내 에이전트가 테스트를 대신 할 수 있게')."
+  if (m.includes('card_agent_test_off')) return "Agents don't answer the type survey for their owner. Help assess their type from your past sessions instead: profile_card_diagnose_guide, then profile_card_submit_diagnosis."
   if (m.includes('api_invalid:scores')) return 'scores must be an object with all five types, each a whole number 0-10.'
   if (m.includes('api_invalid:primary')) return 'primary must be a type with the highest score.'
   if (m.includes('api_invalid:secondary')) return 'secondary must be a different type from primary, or omitted.'
@@ -834,10 +834,10 @@ export async function handleDataTool(
       case 'card_get':
         return agentCard(await call('mcp_card_get', {}), origin)
       case 'card_stack_set': {
-        // A156: one list with a per-item subscribed flag; use/subscribe (the A155 two-list shape) still works
+        // A156/A160: one list, each item {label, plan}; legacy subscribed and use/subscribe (the A155 two-list shape) still work
         if (args.items !== undefined) {
           const items = toolItems(args.items)
-          if (!Array.isArray(items)) return { error: 'items must be up to 40 {label, subscribed} objects, each label 1-60 characters.' }
+          if (!Array.isArray(items)) return { error: 'items must be up to 40 {label, plan} objects, each label 1-60 characters, plan a string (free | paid | a plan name) or omitted.' }
           const raw = await call('mcp_stack_items_set', { p_items: items })
           revalidatePath('/me/card')
           return { ok: true, ...agentCard(raw, origin) }
@@ -845,7 +845,7 @@ export async function handleDataTool(
         const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : null)
         const use = list(args.use)
         const subscribe = list(args.subscribe)
-        if (!use && !subscribe) return { error: 'Pass items: [{label, subscribed}] (the whole AI list). The old use/subscribe arrays also work.' }
+        if (!use && !subscribe) return { error: 'Pass items: [{label, plan}] (the whole AI list). The old use/subscribe arrays also work.' }
         if ([...(use ?? []), ...(subscribe ?? [])].some((l) => l.length > 60)) return { error: 'Each name must be 1-60 characters.' }
         const raw = await call('mcp_stack_set', { p_use: use, p_subscribe: subscribe })
         revalidatePath('/me/card')
@@ -857,7 +857,7 @@ export async function handleDataTool(
         const scored = scoreLetters(args.answers)
         if (!scored) return { error: 'answers must be 10 letters (a-e), one per question, in order.' }
         const tools = args.tools === undefined ? null : toolItems(args.tools)
-        if (tools === 'invalid') return { error: 'tools must be up to 40 {label, subscribed} objects, each label 1-60 characters.' }
+        if (tools === 'invalid') return { error: 'tools must be up to 40 {label, plan} objects, each label 1-60 characters.' }
         let raw = await call('mcp_card_result_save', { p_answers: scored.answers, p_primary: scored.result.primary, p_secondary: scored.result.secondary })
         if (tools) raw = await call('mcp_stack_items_set', { p_items: tools })
         revalidatePath('/me/card')
@@ -890,7 +890,7 @@ export async function handleDataTool(
           : {
               ok: true,
               status: 'pending',
-              next: 'Tell your owner the diagnosis is waiting on /me/card: 확정 blends it into their card (and, if they tick it, adds your AI suggestions to their profile list); 버리기 drops it. Nothing changed on their card yet. Next time they can press 내 에이전트에게 진단 요청 so your diagnosis applies at once.',
+              next: 'Tell your owner the diagnosis is waiting on /me/card: 확정 blends it into their card (and, if they tick it, adds your AI suggestions to their profile list); 버리기 drops it. Nothing changed on their card yet. Next time they can press 내 에이전트에게 유형 평가 요청 so your assessment applies at once.',
               ...card,
             }
       }

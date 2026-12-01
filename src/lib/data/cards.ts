@@ -61,7 +61,7 @@ function parseStack(c: Record<string, unknown>): AiListItem[] {
   if (Array.isArray(c.stack)) {
     return c.stack.flatMap((x) => {
       const r = x as Record<string, unknown> | null
-      return r && typeof r.label === 'string' && r.label ? [{ label: r.label, subscribed: r.subscribed === true }] : []
+      return r && typeof r.label === 'string' && r.label ? [{ label: r.label, subscribed: r.subscribed === true, plan: typeof r.plan === 'string' && r.plan ? r.plan : null }] : []
     })
   }
   const subs = strings(c.subs)
@@ -209,7 +209,7 @@ function mockCard(memberId: string): OwnerCard | null {
   if (c.request && c.request.expiresAt <= new Date().toISOString()) c.request = null
   const stack = mockCardStack(memberId)
     .filter((i) => c.settings.showAi || (i.subscribed && c.settings.showSubs))
-    .map((i) => ({ label: i.label, subscribed: i.subscribed && c.settings.showSubs }))
+    .map((i) => ({ label: i.label, subscribed: i.subscribed && c.settings.showSubs, plan: c.settings.showSubs ? i.plan ?? null : null }))
   return { memberId, key: m.key, handle: m.handle, name: m.name, avatarUrl: null, archetype: mockArchetype(c), stack, settings: c.settings, referrals: memberId === 'dev-user-id' ? 2 : 0, channels: mockChannels(memberId), diagnosis: c.diagnosis ?? null, agents: MOCK_AGENTS[memberId] ?? { count: 0, ready: 0, names: [] }, request: c.request ?? null }
 }
 const mockIdByKey = (key: string) => Object.entries(MOCK_MEMBERS).find(([id, m]) => m.key === key.toLowerCase() || id === key)?.[0] ?? null
@@ -360,15 +360,9 @@ export async function removeAiPart(memberId: string): Promise<OwnerCard | null> 
   return parseOwnerCard(data)
 }
 
-/** add-only: keep what is there, append new names, a suggested 'subscribed' turns the mark on (SQL stack__set_items add_only) */
+/** add-only: keep what is there, append new names, a suggested plan fills an empty slot (SQL stack__set_items add_only) */
 function mergeMockItems(memberId: string, items: AiListItem[]) {
-  const cur = mockCardStack(memberId).map((i) => ({ label: i.label, subscribed: i.subscribed }))
-  for (const it of items) {
-    const hit = cur.find((c) => c.label.toLowerCase() === it.label.toLowerCase())
-    if (hit) hit.subscribed = hit.subscribed || it.subscribed
-    else if (cur.length < 40) cur.push({ ...it })
-  }
-  mockSetItems(memberId, cur)
+  mockSetItems(memberId, items, true)
 }
 
 /** dev-rpc (MCP mock) helpers */

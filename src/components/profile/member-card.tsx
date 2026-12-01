@@ -1,6 +1,8 @@
 'use client'
 
 import { brandFromText } from '@/lib/agent-brand'
+import { PlanText } from '@/components/profile/plan-picker'
+import { planText } from '@/lib/ai-plans'
 import { ArchiveButton } from '@/components/archive/archive-button'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
 import Link from 'next/link'
@@ -46,8 +48,9 @@ export function StackChips({ group, data, max = 6 }: { group: StackGroup; data: 
               label={it.label}
               iconUrl={it.entry?.iconUrl}
               href={it.entry ? `/gallery/${it.entry.slug}` : undefined}
-              title={it.entry ? tx('{name} — 갤러리에서 보기', { name: it.label }) : it.label}
-              trailing={it.subscribed ? <span className="svc-sub-badge"><T>구독 중</T></span> : undefined}
+              title={`${it.entry ? tx('{name} — 갤러리에서 보기', { name: it.label }) : it.label}${it.plan ? ` · ${planText(it.plan, tx)}` : ''}`}
+              className={it.plan ? 'has-plan' : ''}
+              trailing={it.plan ? <PlanText plan={it.plan} t={tx} /> : undefined}
             />
           </li>
         ))}

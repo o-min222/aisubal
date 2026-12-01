@@ -28,8 +28,9 @@ export type ProfileStack = {
   agents: MemberAgent[]
 }
 
-type StackSaveItem = { label: string; entryId: string | null; visibility?: LinkVisibility | null; subscribed?: boolean }
-export type AiListItem = { label: string; subscribed: boolean }
+type StackSaveItem = { label: string; entryId: string | null; visibility?: LinkVisibility | null; subscribed?: boolean; plan?: string | null }
+/** A160: plan = the AI's plan (free | paid | a name, see ai-plans.ts); subscribed is derived (a plan other than free) */
+export type AiListItem = { label: string; subscribed: boolean; plan?: string | null }
 
 type StackSaveInput = {
   ai: StackSaveItem[]
@@ -48,9 +49,12 @@ const MOCK_DEFAULTS: Record<string, MockStack> = {
   'dev-user-id': {
     save: {
       ai: [
-        ...['Claude', 'ChatGPT', 'Gemini', 'Cursor', 'Grok'].map((label) => ({ label, entryId: null })),
-        ...['Claude Max', 'ChatGPT Plus'].map((label) => ({ label, entryId: null, subscribed: true })),
-        { label: 'Cursor Pro', entryId: null, subscribed: true, visibility: 'friends' as const },
+        { label: 'Claude', entryId: null, subscribed: true, plan: 'Max' },
+        { label: 'ChatGPT', entryId: null, subscribed: true, plan: 'Plus' },
+        { label: 'Gemini', entryId: null, plan: 'free' },
+        { label: 'Cursor', entryId: null, subscribed: true, plan: 'Pro', visibility: 'friends' as const },
+        { label: 'Grok', entryId: null },
+        { label: 'Claude Code', entryId: null },
       ],
       skills: [{ label: 'Raycast AI', entryId: null }],
       vis: { ai: 'members', skills: 'members' },
@@ -73,7 +77,7 @@ function mockRaw(viewerId: string, memberId: string): RawStack {
     if (!s) return { visibility: own ? 'members' : null, items: [] }
     const vis = s.save.vis[k]
     return can(vis)
-      ? { visibility: own ? vis : null, items: s.save[k].filter((i) => !i.visibility || can(i.visibility)).map((i) => ({ label: i.label, entry: i.entryId ? { id: i.entryId, slug: '', name: i.label, iconUrl: null } : null, visibility: own ? (i.visibility ?? null) : null, subscribed: i.subscribed === true })) }
+      ? { visibility: own ? vis : null, items: s.save[k].filter((i) => !i.visibility || can(i.visibility)).map((i) => ({ label: i.label, entry: i.entryId ? { id: i.entryId, slug: '', name: i.label, iconUrl: null } : null, visibility: own ? (i.visibility ?? null) : null, subscribed: i.subscribed === true, plan: i.plan ?? null })) }
       : null
   }
   return {
@@ -125,20 +129,24 @@ export async function saveProfileStack(memberId: string, input: StackSaveInput):
 export function mockCardStack(memberId: string): AiListItem[] {
   const s = mockStore().get(memberId) ?? MOCK_DEFAULTS[memberId]
   if (!s || s.save.vis.ai !== 'members') return []
-  return s.save.ai.filter((i) => !i.visibility || i.visibility === 'members').map((i) => ({ label: i.label, subscribed: i.subscribed === true }))
+  return s.save.ai.filter((i) => !i.visibility || i.visibility === 'members').map((i) => ({ label: i.label, subscribed: i.subscribed === true, plan: i.plan ?? null }))
 }
 
 /** A156 mock: stack__set_items (kept names keep their lock and gallery link) */
 export function mockSetItems(memberId: string, items: AiListItem[], addOnly = false): void {
   const cur = mockStore().get(memberId) ?? MOCK_DEFAULTS[memberId] ?? { save: { ai: [], skills: [], vis: { ai: 'members', skills: 'members' } } }
   const old = new Map(cur.save.ai.map((i) => [i.label.toLowerCase(), i]))
-  const wanted = addOnly ? [...cur.save.ai.map((i) => ({ label: i.label, subscribed: i.subscribed === true })), ...items] : items
+  const wanted: AiListItem[] = addOnly ? [...cur.save.ai.map((i) => ({ label: i.label, subscribed: i.subscribed === true, plan: i.plan ?? null })), ...items] : items
   const seen = new Map<string, StackSaveItem>()
   for (const it of wanted) {
     const k = it.label.trim().toLowerCase()
     const prev = seen.get(k)
-    if (prev) prev.subscribed = prev.subscribed || it.subscribed
-    else if (seen.size < 40) seen.set(k, { label: it.label.trim(), entryId: old.get(k)?.entryId ?? null, visibility: old.get(k)?.visibility ?? null, subscribed: it.subscribed })
+    // same rule as SQL stack__set_items: a plan already set wins; a legacy subscribed with no plan keeps a paid one or becomes 유료
+    const plan = it.plan !== undefined ? it.plan ?? null : it.subscribed ? (old.get(k)?.plan && old.get(k)?.plan !== 'free' ? old.get(k)!.plan! : 'paid') : old.get(k)?.plan === 'free' ? 'free' : null
+    if (prev) {
+      prev.subscribed = prev.subscribed || it.subscribed
+      prev.plan ??= plan
+    } else if (seen.size < 40) seen.set(k, { label: it.label.trim(), entryId: old.get(k)?.entryId ?? null, visibility: old.get(k)?.visibility ?? null, plan, subscribed: plan !== null && plan !== 'free' })
   }
   mockStore().set(memberId, { save: { ...cur.save, ai: [...seen.values()] } })
 }
@@ -155,11 +163,11 @@ export function itemsFromLists(current: AiListItem[], use: string[] | null, subs
 /** A155 mock: mcp_stack_set (old shape) */
 export function mockSetStack(memberId: string, use: string[] | null, subscribe: string[] | null): void {
   const cur = (mockStore().get(memberId) ?? MOCK_DEFAULTS[memberId])?.save.ai ?? []
-  mockSetItems(memberId, itemsFromLists(cur.map((i) => ({ label: i.label, subscribed: i.subscribed === true })), use, subscribe))
+  mockSetItems(memberId, itemsFromLists(cur.map((i) => ({ label: i.label, subscribed: i.subscribed === true, plan: i.plan ?? null })), use, subscribe))
 }
 
 /** my whole AI list (every item, any visibility) — the survey's prefill */
 export async function getMyAiList(memberId: string): Promise<AiListItem[]> {
   const st = await getProfileStack(memberId, memberId)
-  return (st.ai?.items ?? []).map((i) => ({ label: i.label, subscribed: i.subscribed === true }))
+  return (st.ai?.items ?? []).map((i) => ({ label: i.label, subscribed: i.subscribed === true, plan: i.plan ?? null }))
 }

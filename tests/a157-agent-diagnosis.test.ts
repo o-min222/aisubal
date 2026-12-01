@@ -64,7 +64,10 @@ describe('A157 guide + tools: enough for any agent to do it unaided', () => {
     expect(g.privacy.join(' ')).toMatch(/never quote/i)
     expect(g.privacy.join(' ')).toMatch(/names of other people/i)
     expect(g.consent).toMatch(/pending draft/)
-    expect(g.tools.suggestions.plans.length).toBeGreaterThan(3)
+    expect(Object.keys(g.tools.suggestions.plans).length).toBeGreaterThan(3)
+    expect(g.tools.suggestions.plans.Claude).toContain('Max')
+    expect(g.purpose).toMatch(/sessions/)
+    expect(g.purpose).toMatch(/not taking the 10-question survey/)
     expect('ok' in parseDiagnosisInput(g.output.example)).toBe(true)
   })
   it('two tools; the submit one says draft / confirm on /me/card and points at the guide', () => {
@@ -84,11 +87,11 @@ describe('A157 guide + tools: enough for any agent to do it unaided', () => {
 })
 
 describe('A157 consent + display', () => {
-  it('confirming adds only (new items, subscribed marks), never removes', () => {
-    const cur = [{ label: 'Claude', subscribed: false }, { label: 'Cursor', subscribed: true }]
-    const r = aiListChanges(cur, [{ label: 'claude', subscribed: true }, { label: 'Perplexity', subscribed: false }, { label: 'Cursor', subscribed: false }])
+  it('confirming adds only (new items, a plan only where none is set), never removes', () => {
+    const cur = [{ label: 'Claude', subscribed: false, plan: null }, { label: 'Cursor', subscribed: true, plan: 'Pro' }]
+    const r = aiListChanges(cur, [{ label: 'claude', subscribed: true, plan: 'Max' }, { label: 'Perplexity', subscribed: false }, { label: 'Cursor', subscribed: true, plan: 'Ultra' }])
     expect(r.added.map((x) => x.label)).toEqual(['Perplexity'])
-    expect(r.subscribed.map((x) => x.label)).toEqual(['claude'])
+    expect(r.planned.map((x) => x.label)).toEqual(['claude'])
   })
   it('owner card carries the pending draft and the result source; a survey row has no agent bits', () => {
     const c = parseOwnerCard({
