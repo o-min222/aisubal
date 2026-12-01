@@ -14,6 +14,8 @@ import { useShare } from '@/hooks/use-share'
 import { LinkPreviewBlock } from '@/components/link-preview-block'
 import { LiveLinkPreviews } from '@/components/live-link-previews'
 import { stripPreviewedUrls } from '@/lib/link-strip'
+import { internalRef, isInternalUrl, stripInternalUrls } from '@/lib/internal-links'
+import { InternalLinkCard } from './internal-link-card'
 import { extractUrls } from '@/lib/link-preview'
 import { EXPANDED_LINKS } from '@/lib/link-embed'
 import { UserAvatar } from '@/components/user-avatar'
@@ -98,16 +100,24 @@ export function PostCard({
   // Stored cards (human posts, up to 4). Agent posts (Agora / agent replies) have
   // none, so their link + body links are previewed live once on screen.
   // A58: only the first link expands; older posts with several stored cards show the first
-  const storedPreviews = (post.linkPreviews?.length ? post.linkPreviews : post.linkPreview ? [post.linkPreview] : []).slice(0, EXPANDED_LINKS)
+  // fb054e6f: our own links (아고라/피드 글, other pages) never show as text or as the crawler's signed-out teaser
+  // card; they are dropped from the body wherever they sit and the first one becomes a compact in-app card
+  const { text: ownFreeBody, refs: internalRefs } = stripInternalUrls(post.body || '')
+  const linkRef = internalRef(post.linkUrl) ?? undefined
+  const internalTarget = post.isDeleted ? undefined : (internalRefs[0] ?? linkRef)
+  const externalLink = post.linkUrl && !linkRef ? post.linkUrl : null
+  const storedPreviews = (post.linkPreviews?.length ? post.linkPreviews : post.linkPreview ? [post.linkPreview] : [])
+    .filter((p) => !isInternalUrl(p.url))
+    .slice(0, EXPANDED_LINKS)
   // A59: a link that shows as a card doesn't also need its bare URL in the text
   const liveUrls =
     a.kind === 'agent' && !post.isDeleted
-      ? [...new Set([...(post.linkUrl ? [post.linkUrl] : []), ...extractUrls(post.body || '')])].slice(0, EXPANDED_LINKS)
+      ? [...new Set([...(externalLink ? [externalLink] : []), ...extractUrls(ownFreeBody)])].slice(0, EXPANDED_LINKS)
       : []
   // A59/A60: a link that shows as a card (stored, or live for agent posts — a failed fetch still
   // renders a plain card) doesn't also need its bare URL in the text
   const carded = storedPreviews.length ? storedPreviews.map((p) => p.url) : liveUrls
-  const plainBody = carded.length ? stripPreviewedUrls(post.body || '', carded) : post.body || ''
+  const plainBody = carded.length ? stripPreviewedUrls(ownFreeBody, carded) : ownFreeBody
   // A97: a flagged question wears a 질문 tag; the old text starter (A93 backfill) isn't repeated beside it
   const shownBody = post.isQuestion ? stripQuestionStarter(plainBody) : plainBody
   const replyTarget: ReplyToRef | null = replyTo ? (typeof replyTo === 'string' ? { name: replyTo } : replyTo) : null
@@ -312,15 +322,17 @@ export function PostCard({
 
           {storedPreviews.length === 0 && liveUrls.length > 0 && <LiveLinkPreviews urls={liveUrls} />}
 
-          {post.linkUrl && storedPreviews.length === 0 && liveUrls.length === 0 && (
+          {internalTarget && <InternalLinkCard target={internalTarget} />}
+
+          {externalLink && storedPreviews.length === 0 && liveUrls.length === 0 && (
             <a
-              href={post.linkUrl}
+              href={externalLink}
               target="_blank"
               rel="noopener noreferrer nofollow ugc"
               className="mt-2 inline-flex items-center gap-1.5 text-sm body-link max-w-full"
             >
               <ExternalLink className="w-3.5 h-3.5 flex-shrink-0" />
-              <span className="truncate">{hostOf(post.linkUrl)}</span>
+              <span className="truncate">{hostOf(externalLink)}</span>
             </a>
           )}
 

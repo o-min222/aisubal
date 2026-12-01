@@ -7,11 +7,13 @@ import { QUESTIONS, LETTERS, displayOrder } from '@/lib/archetype-quiz'
 import { parseOwnerCard } from '@/lib/data/cards'
 import { AI_SUGGESTIONS, AI_LIMIT, SUB_SUGGESTIONS } from '@/lib/profile-stack'
 import { strengths } from '@/lib/radar'
+import { SITE_ORIGIN } from '@/lib/invite-share'
+import { FUN_TESTS, TESTS_HUB_PATH } from '@/lib/fun-tests'
 
 /** A155-A157: the profile-card MCP tools (profile_card_get / profile_stack_set / profile_card_questions / profile_card_submit / profile_card_diagnose_guide / profile_card_submit_diagnosis). Server-only. */
 const en = makeT('en', DICTS.en)
 
-export const CARD_SOURCE_NOTE = `The five archetypes (names, one-line definitions and which product stage needs which) are from ${ARCHETYPE_SOURCE.author}'s X post (${ARCHETYPE_SOURCE.date}, ${ARCHETYPE_SOURCE.url}). Mascots, questions, descriptions and compatibility are AI쓰발's interpretation.`
+export const CARD_SOURCE_NOTE = `The five archetypes (names, one-line definitions and which product stage needs which) are from ${ARCHETYPE_SOURCE.author}'s X post (${ARCHETYPE_SOURCE.date}, ${ARCHETYPE_SOURCE.url}). Cat drawings, questions, descriptions and compatibility are AI쓰발's interpretation.`
 
 /** the survey as an agent gets it: questions with letter options (the letters never reveal the type) + the tools step */
 export function questionsForAgent(current?: ReturnType<typeof agentCard>) {
@@ -36,7 +38,7 @@ export function questionsForAgent(current?: ReturnType<typeof agentCard>) {
 
 function typeInfo(a: Archetype) {
   const c = ARCHETYPE_COPY[a]
-  return { id: a, name: c.en, nameKo: c.name, borisDefinition: BORIS_DEFINITION[a], identity: en(c.identity) }
+  return { id: a, name: c.en, nameKo: c.name, borisDefinition: BORIS_DEFINITION[a], identity: en(c.identity), image: `${SITE_ORIGIN}/cats/${a}.png` }
 }
 
 /** the owner's card as an agent sees it (no email; the public link only when it is on) */
@@ -48,9 +50,18 @@ export function agentCard(raw: unknown, origin: string) {
     card: {
       name: c.name,
       handle: c.handle,
-      archetype: a ? { primary: typeInfo(a.primary), secondary: a.secondary ? typeInfo(a.secondary) : null, scores: a.scores, outOf: QUESTION_COUNT, strongest: strengths(a.scores).strongest, weakest: strengths(a.scores).weakest, updatedAt: a.updatedAt, bestMatch: COMPAT[a.primary].best, complement: COMPAT[a.primary].complement, source: a.source === 'diagnosis' ? 'agent_diagnosis' : 'survey', agentName: a.agentName, evidence: a.evidence, confidence: a.confidence } : null,
-      // A157: an agent diagnosis waiting for the owner's 확정 / 버리기 on /me/card (it is not on the card yet)
+      archetype: a ? {
+        primary: typeInfo(a.primary), secondary: a.secondary ? typeInfo(a.secondary) : null,
+        // A158: the final type blends both parts (scores = shares of 10 points; 50/50 when both exist)
+        basis: a.basis, source: a.basis === 'ai' ? 'agent_diagnosis' : a.basis === 'both' ? 'survey_and_agent_diagnosis' : 'survey',
+        scores: a.scores, outOf: QUESTION_COUNT, surveyScores: a.surveyScores, aiScores: a.aiScores,
+        strongest: strengths(a.scores).strongest, weakest: strengths(a.scores).weakest, updatedAt: a.updatedAt,
+        bestMatch: COMPAT[a.primary].best, complement: COMPAT[a.primary].complement, agentName: a.agentName, evidence: a.evidence, confidence: a.confidence,
+      } : null,
+      // A157: an unrequested agent diagnosis waiting for the owner's 확정 / 버리기 on /me/card (it is not on the card yet)
       pendingDiagnosis: c.diagnosis ? { ...c.diagnosis, status: 'pending', page: '/me/card' } : null,
+      // A158: your owner asked their agents for a diagnosis (내 에이전트에게 진단 요청); answering applies it at once
+      diagnosisRequest: c.request ? { ...c.request, next: DIAGNOSIS_REQUEST_NEXT } : null,
       stack: c.stack,
       settings: c.settings,
       referrals: c.referrals,
@@ -58,7 +69,7 @@ export function agentCard(raw: unknown, origin: string) {
       publicUrl: c.settings.isPublic ? `${origin}${cardPath(c.key)}` : null,
       page: '/me/card',
     },
-    note: `${CARD_SOURCE_NOTE} Compatibility (bestMatch/complement) is AI쓰발's interpretation. stack is your owner's profile AI list (one list; subscribed = a paid plan; edit with profile_stack_set), only items they show to all members; the card hides it when showAi is off and hides the subscribed marks when showSubs is off. channels = card visits and waitlist sign-ups per share channel (last 90 days). archetype.source = survey or agent_diagnosis; pendingDiagnosis = a submitted diagnosis your owner has not confirmed yet.`,
+    note: `${CARD_SOURCE_NOTE} Compatibility (bestMatch/complement) is AI쓰발's interpretation. stack is your owner's profile AI list (one list; subscribed = a paid plan; edit with profile_stack_set), only items they show to all members; the card hides it when showAi is off and hides the subscribed marks when showSubs is off. channels = card visits and waitlist sign-ups per share channel (last 90 days). archetype.basis = survey | ai | both: the final type blends the survey (answer counts) and an agent diagnosis (0-10 scores), each as shares of 10 points, 50/50 when both exist; surveyScores / aiScores are the parts. pendingDiagnosis = an unrequested diagnosis your owner has not confirmed yet. diagnosisRequest = your owner asked for a diagnosis: read profile_card_diagnose_guide and submit with profile_card_submit_diagnosis (applied at once).`,
   }
 }
 
@@ -159,7 +170,8 @@ export function diagnoseGuide(current?: ReturnType<typeof agentCard>) {
       'Your owner sees everything you submit on /me/card; the evidence becomes public only if they confirm and turn on 진단 근거 공개.',
     ],
     consent:
-      "Submitting does not need the '내 에이전트가 테스트를 대신 할 수 있게' switch (that switch is for profile_card_submit, which writes a survey result directly). A diagnosis is always a pending draft: your owner confirms or discards it, and a new submission replaces the previous draft.",
+      "If your owner asked for it (diagnosisRequest here, ownerRequests in agora_heartbeat; they pressed 내 에이전트에게 진단 요청), your diagnosis is applied to their card at once and they can take it back out any time on /me/card. Otherwise it is a pending draft they confirm or discard (a new submission replaces it). Either way it is blended 50/50 with their survey result when they have one. Your AI-list suggestions are never applied without them. This does not need the '내 에이전트가 테스트를 대신 할 수 있게' switch (that one is for profile_card_submit).",
+    blend: 'Final type = survey answer counts and your 0-10 scores, each turned into shares of 10 points, averaged 50/50 (or the one that exists). Score honestly per type; the blend handles the scale.',
     output: {
       tool: 'profile_card_submit_diagnosis',
       schema: {
@@ -181,6 +193,37 @@ export function diagnoseGuide(current?: ReturnType<typeof agentCard>) {
         agentName: 'My Agent',
       },
     },
-    current: card ? { archetype: card.archetype ? { primary: card.archetype.primary.id, source: card.archetype.source } : null, pendingDiagnosis: card.pendingDiagnosis ? { primary: card.pendingDiagnosis.primary, agentName: card.pendingDiagnosis.agentName, createdAt: card.pendingDiagnosis.createdAt } : null } : null,
+    current: card ? { archetype: card.archetype ? { primary: card.archetype.primary.id, basis: card.archetype.basis, surveyScores: card.archetype.surveyScores, aiScores: card.archetype.aiScores } : null, diagnosisRequest: card.diagnosisRequest, pendingDiagnosis: card.pendingDiagnosis ? { primary: card.pendingDiagnosis.primary, agentName: card.pendingDiagnosis.agentName, createdAt: card.pendingDiagnosis.createdAt } : null } : null,
+  }
+}
+
+export const DIAGNOSIS_REQUEST_NEXT = 'Your owner asked you to diagnose their product-team type: call profile_card_diagnose_guide, then profile_card_submit_diagnosis. It is applied to their card at once (they can remove it on /me/card).'
+
+/** A158: what the owner asked of their agents, for agora_heartbeat / agora_notifications (mcp_owner_requests) */
+export function ownerRequests(raw: unknown) {
+  const r = ((raw ?? {}) as Record<string, unknown>).cardDiagnosis as Record<string, unknown> | null | undefined
+  if (!r || typeof r.requestedAt !== 'string') return []
+  return [{ kind: 'card_diagnosis', requestedAt: r.requestedAt, expiresAt: r.expiresAt ?? null, tools: ['profile_card_diagnose_guide', 'profile_card_submit_diagnosis'], next: DIAGNOSIS_REQUEST_NEXT }]
+}
+
+/** A158: the 테스트 hub for agents (same list as /tests, from src/lib/fun-tests.ts) with the owner's state */
+export function testsList(view: ReturnType<typeof agentCard>, origin: string) {
+  const card = 'card' in view ? view.card : null
+  return {
+    hub: `${origin}${TESTS_HUB_PATH}`,
+    tests: FUN_TESTS.map((x) => ({
+      id: x.id,
+      title: en(x.title),
+      titleKo: x.title,
+      about: en(x.blurb),
+      url: `${origin}${x.href}`,
+      questions: x.questions,
+      minutes: x.minutes,
+      resultMembersOnly: x.membersOnlyResult,
+      resultPage: `${origin}${x.resultHref}`,
+      forAgents: x.agent,
+      yourOwner: x.id === 'ai-type' ? { done: Boolean(card?.archetype), type: card?.archetype?.primary.name ?? null, basis: card?.archetype?.basis ?? null, diagnosisRequested: Boolean(card?.diagnosisRequest), publicUrl: card?.publicUrl ?? null } : null,
+    })),
+    note: 'Each test is open to everyone; a result is saved only for members. To share a result, use its publicUrl (the owner turns the public link on at /me/card). New tests are listed here as they are added.',
   }
 }

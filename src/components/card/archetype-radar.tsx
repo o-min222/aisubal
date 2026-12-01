@@ -1,21 +1,29 @@
 'use client'
 
 import { useT } from '@/i18n/client'
+import { T } from '@/i18n/t'
 import { ARCHETYPES, ARCHETYPE_COPY, type Archetype, type Scores } from '@/lib/archetypes'
 import { axisPoint, polygon, radarPoints, ringPolygon, strengths } from '@/lib/radar'
+import { toShares } from '@/lib/card-blend'
+
+export type RadarLayers = { survey?: Scores | null; ai?: Scores | null }
 
 /**
  * A155: spider chart of all five archetype scores (normalized to the strongest), flat and theme-aware
  * (strokes use the site tokens). The text line below says the strongest and weakest for screen readers too.
  */
-export function ArchetypeRadar({ scores, accent, compact = false }: { scores: Scores; accent: string; compact?: boolean }) {
+export function ArchetypeRadar({ scores, accent, compact = false, layers }: { scores: Scores; accent: string; compact?: boolean; layers?: RadarLayers }) {
   const t = useT()
   const W = 400
   const H = compact ? 250 : 270
   const cx = W / 2
   const cy = H / 2 + 6
   const r = compact ? 78 : 88
-  const pts = radarPoints(scores, cx, cy, r)
+  // A158: with both parts, the survey and the agent's shapes (as shares of 10) sit under the blend on one scale
+  const survey = layers ? toShares(layers.survey) : null
+  const ai = layers ? toShares(layers.ai) : null
+  const outer = survey || ai ? Math.max(...[scores, survey, ai].flatMap((x) => (x ? ARCHETYPES.map((a) => x[a] ?? 0) : []))) : undefined
+  const pts = radarPoints(scores, cx, cy, r, outer)
   const s = strengths(scores)
   const name = (a: Archetype) => t(ARCHETYPE_COPY[a].name)
   const label = ARCHETYPES.map((a) => `${name(a)} ${scores[a] ?? 0}/${s.total}`).join(', ')
@@ -27,6 +35,8 @@ export function ArchetypeRadar({ scores, accent, compact = false }: { scores: Sc
           const p = axisPoint(i, cx, cy, r)
           return <line key={a} x1={cx} y1={cy} x2={p.x} y2={p.y} className="pradar-axis" />
         })}
+        {survey && <polygon points={polygon(radarPoints(survey, cx, cy, r, outer))} className="pradar-layer pradar-layer-survey" />}
+        {ai && <polygon points={polygon(radarPoints(ai, cx, cy, r, outer))} className="pradar-layer pradar-layer-ai" />}
         <polygon points={polygon(pts)} className="pradar-shape" />
         {pts.map((p) => <circle key={p.type} cx={p.x} cy={p.y} r={3} className="pradar-dot" />)}
         {ARCHETYPES.map((a, i) => {
@@ -40,6 +50,13 @@ export function ArchetypeRadar({ scores, accent, compact = false }: { scores: Sc
           )
         })}
       </svg>
+      {(survey || ai) && (
+        <p className="pradar-legend" aria-hidden>
+          <span><i className="pradar-key pradar-key-blend" /><T>종합</T></span>
+          {survey && <span><i className="pradar-key pradar-key-survey" /><T>설문</T></span>}
+          {ai && <span><i className="pradar-key pradar-key-ai" /><T>에이전트</T></span>}
+        </p>
+      )}
       <figcaption className="pradar-caption">
         {s.max === s.min
           ? t('다섯 성향이 고르게 나왔어요 (모두 {max}/{total})', { max: String(s.max), total: String(s.total) })

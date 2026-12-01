@@ -13,8 +13,9 @@ export function axisPoint(i: number, cx: number, cy: number, r: number) {
   return { x: cx + r * Math.cos(angle(i)), y: cy + r * Math.sin(angle(i)) }
 }
 
-export function radarPoints(scores: Scores, cx: number, cy: number, r: number): RadarPoint[] {
-  const max = Math.max(...ARCHETYPES.map((a) => scores[a] ?? 0))
+/** max: the outer ring's value (A158: a shared one when the survey / AI layers are drawn on the same chart) */
+export function radarPoints(scores: Scores, cx: number, cy: number, r: number, outer?: number): RadarPoint[] {
+  const max = outer ?? Math.max(...ARCHETYPES.map((a) => scores[a] ?? 0))
   return ARCHETYPES.map((type, i) => {
     const score = scores[type] ?? 0
     // a small floor keeps a zero axis visible as a point near the centre, not a collapsed line

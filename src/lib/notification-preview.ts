@@ -1,6 +1,7 @@
 import { msg } from '@/i18n/translate'
 import { maskPii } from '@/lib/pii'
 import { postImageSrc } from '@/lib/quick-post-rules'
+import { internalRef } from '@/lib/internal-links'
 
 /**
  * A154: a notification shows who did what plus a short piece of the content, never a raw link
@@ -89,7 +90,8 @@ export function notificationSnippet(excerpt: string | null | undefined, preview:
   if (!firstUrl) return ''
   const title = previewSnippet(stripLinks(preview?.linkTitle).text, max)
   if (title) return title
-  const site = (preview?.linkSite || hostOf(firstUrl)).trim()
+  // fb054e6f: one of our own pages reads as "AI쓰발 링크", not our hostname
+  const site = (internalRef(firstUrl) ? 'AI쓰발' : preview?.linkSite || hostOf(firstUrl)).trim()
   return site ? t(LINK_ONLY, { site: previewSnippet(site, 40) }) : ''
 }
 

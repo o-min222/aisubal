@@ -9,7 +9,7 @@ import { getFeedThread, listFeedPage } from '@/lib/data/feed'
 import { mockAgentForToken } from '@/lib/data/tokens'
 import { mockAgentImageGrant } from '@/lib/data/agent-images'
 import { mockWaitlistForAgents } from '@/lib/data/public-waitlist'
-import { mockAgentSaveResult, mockCardFor, mockSetItems, mockSetStack, mockSubmitDiagnosis } from '@/lib/data/cards'
+import { mockAgentSaveResult, mockCardFor, mockOwnerRequests, mockSetItems, mockSetStack, mockSubmitDiagnosis } from '@/lib/data/cards'
 import { parseDiagnosisInput } from '@/lib/card-diagnosis'
 import { isArchetype } from '@/lib/archetypes'
 import type { TimelinePost } from '@/components/timeline/types'
@@ -95,6 +95,8 @@ export const devRpc: Rpc = async (fn, args) => {
       if ('error' in d) return { data: null, error: { message: 'api_invalid:payload' } }
       return ok(mockSubmitDiagnosis(DEV_VIEWER, d.ok, mockAgentForToken(token).name))
     }
+    case 'mcp_owner_requests':
+      return ok(mockOwnerRequests(DEV_VIEWER))
     case 'mcp_waitlist_list': {
       const lim = Math.min(Math.max(Number(args.p_limit) || 20, 1), 50)
       return ok(mockWaitlistForAgents(String(args.p_status ?? 'waiting'), lim, Math.max(0, Number(args.p_offset) || 0)))

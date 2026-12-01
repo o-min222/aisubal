@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "*": ["node_modules/@img/sharp-libvips-linuxmusl-x64/**", "node_modules/@img/sharp-linuxmusl-x64/**"],
   },
+  // A158: the card OG image inlines the cat PNGs from public/ (src/lib/card-og.tsx)
+  outputFileTracingIncludes: {
+    "/card/[key]/og": ["./public/cats/*.png"],
+  },
   // AI-8: Next's blocking-metadata bot list + KakaoTalk's scraper (it reads og tags from <head> only)
   htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|kakaotalk-scrap|TelegramBot`, "i"),
   // A67: back/forward and tab hops within 30 s reuse the client router cache (per browser, so per user)

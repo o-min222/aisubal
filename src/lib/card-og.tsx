@@ -3,8 +3,11 @@ import type { PublicCard } from '@/lib/data/cards'
 import { DICTS } from '@/i18n/dict'
 import type { Locale } from '@/i18n/config'
 import { makeT } from '@/i18n/translate'
-import { ARCHETYPES, ARCHETYPE_COPY, COMPAT, type Scores } from '@/lib/archetypes'
-import { Mascot } from '@/components/card/mascot'
+import { ARCHETYPES, ARCHETYPE_COPY, COMPAT, type Archetype, type Scores } from '@/lib/archetypes'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { catSrc, catTint } from '@/components/card/mascot'
+import { SITE_ORIGIN } from '@/lib/invite-share'
 import { axisPoint, polygon, radarPoints, ringPolygon } from '@/lib/radar'
 import { loadFont } from '@/lib/invite-og'
 
@@ -23,6 +26,41 @@ async function avatarData(url: string | null): Promise<string | null> {
   } catch {
     return null
   }
+}
+
+/** A158: a cat as a data URL for satori (no WebP there, so the PNG). public/ is read from disk (traced into this
+ *  function by next.config outputFileTracingIncludes); the site URL is the fallback. Cached per instance. */
+const catCache = new Map<Archetype, Promise<string | null>>()
+function catData(type: Archetype): Promise<string | null> {
+  let p = catCache.get(type)
+  if (!p) {
+    p = (async () => {
+      try {
+        const buf = await readFile(path.join(process.cwd(), 'public', catSrc(type, 'png')))
+        return `data:image/png;base64,${buf.toString('base64')}`
+      } catch {
+        try {
+          const res = await fetch(`${SITE_ORIGIN}${catSrc(type, 'png')}`, { signal: AbortSignal.timeout(4000) })
+          return res.ok ? `data:image/png;base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}` : null
+        } catch {
+          return null
+        }
+      }
+    })()
+    p.then((v) => { if (!v) catCache.delete(type) })
+    catCache.set(type, p)
+  }
+  return p
+}
+
+/** the cat on its tinted disc; a missing image leaves just the disc (never fails the render) */
+function OgCat({ type, src, size }: { type: Archetype; src: string | null; size: number }) {
+  return (
+    <div style={{ width: size, height: size, borderRadius: 999, background: catTint(type), display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {src && <img src={src} width={size * 0.88} height={size * 0.88} alt="" />}
+    </div>
+  )
 }
 
 /** simplified spider chart: rings, axes, the shape; type names as positioned divs (no SVG text in next/og) */
@@ -70,13 +108,13 @@ export async function renderCardOg(card: PublicCard | null, locale: Locale, form
   if (!card) {
     const head = t('나는 제품 조직에서 어떤 사람일까?')
     const sub = t('AI쓰발 프로필 카드')
-    const fonts = await fontsFor(head + brand + 'AI', sub + credit)
+    const [fonts, cats] = await Promise.all([fontsFor(head + brand + 'AI', sub + credit), Promise.all(ARCHETYPES.map(catData))])
     return new ImageResponse(
       (
         <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: '#fff', color: '#111', padding: tall ? '96px 80px' : '72px 80px', fontFamily: fonts.length ? 'NotoKR' : 'sans-serif' }}>
           <div style={{ display: 'flex', fontSize: 36, fontWeight: 800 }}>{brand}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-            <div style={{ display: 'flex', gap: 8 }}>{ARCHETYPES.map((a) => <Mascot key={a} type={a} size={tall ? 168 : 120} />)}</div>
+            <div style={{ display: 'flex', gap: 8 }}>{ARCHETYPES.map((a, i) => <OgCat key={a} type={a} src={cats[i]} size={tall ? 168 : 120} />)}</div>
             <div style={{ fontSize: tall ? 84 : 66, fontWeight: 800, lineHeight: 1.15, letterSpacing: -1.5 }}>{head}</div>
             <div style={{ fontSize: 34, fontWeight: 500, color: '#666' }}>{sub}</div>
           </div>
@@ -104,7 +142,7 @@ export async function renderCardOg(card: PublicCard | null, locale: Locale, form
   const accent = copy?.color ?? '#111'
   const radarNames = ARCHETYPES.map((x) => t(ARCHETYPE_COPY[x].name))
   const fonts = await fontsFor(name + typeName + second + identity + brand + 'AI' + [...name][0] + cta, handle + chips.map((c) => c.label).join('') + subTag + matchLine + footer + credit + (copy?.en ?? '') + radarNames.join(''))
-  const avatar = await avatarData(card.avatarUrl)
+  const [avatar, cat] = await Promise.all([avatarData(card.avatarUrl), a ? catData(a.primary) : null])
   const av = tall ? 112 : 96
 
   const header = (
@@ -147,7 +185,7 @@ export async function renderCardOg(card: PublicCard | null, locale: Locale, form
         <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: '#fff', color: '#111', padding: '56px 72px', fontFamily: fonts.length ? 'NotoKR' : 'sans-serif', borderTop: `14px solid ${accent}` }}>
           {header}
           <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-            {a && <Mascot type={a.primary} size={150} />}
+            {a && <OgCat type={a.primary} src={cat} size={150} />}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
               {typeRow}
               <div style={{ fontSize: a ? (locale === 'ko' ? 46 : 40) : 56, fontWeight: 800, lineHeight: 1.18, letterSpacing: -1.2 }}>{identity}</div>
@@ -173,7 +211,7 @@ export async function renderCardOg(card: PublicCard | null, locale: Locale, form
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: '#fff', color: '#111', padding: story ? '120px 84px 110px' : '64px 72px', fontFamily: fonts.length ? 'NotoKR' : 'sans-serif', borderTop: `${story ? 22 : 16}px solid ${accent}` }}>
         {header}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: story ? 30 : 16, textAlign: 'center' }}>
-          {a && <Mascot type={a.primary} size={story ? 400 : 230} />}
+          {a && <OgCat type={a.primary} src={cat} size={story ? 400 : 230} />}
           {typeRow}
           <div style={{ display: 'flex', fontSize: a ? (story ? 66 : 50) : 60, fontWeight: 800, lineHeight: 1.2, letterSpacing: -1.2, justifyContent: 'center', maxWidth: 900 }}>{identity}</div>
           {a && copy && story && <OgRadar scores={a.scores} accent={accent} names={radarNames} S={430} font={28} />}

@@ -4,6 +4,7 @@ import { getMember } from '@/lib/auth'
 import { deleteFeedPost, editFeedPost, setFeedAgentInteraction, setFeedVisibility } from '@/lib/data/feed'
 import { isFeedId } from '@/lib/feed-ids'
 import { isPostImagePath } from '@/lib/quick-post-rules'
+import { isInternalUrl } from '@/lib/internal-links'
 import { extractUrls } from '@/lib/link-preview'
 import { EXPANDED_LINKS } from '@/lib/link-embed'
 import { fetchLinkPreviews } from '@/lib/link-preview-server'
@@ -47,7 +48,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
     const urls = edit.data.isReply
       ? []
-      : extractUrls(body).filter((u, i, a) => a.indexOf(u) === i && checkFetchUrl(u).ok).slice(0, EXPANDED_LINKS)
+      : extractUrls(body).filter((u, i, a) => a.indexOf(u) === i && checkFetchUrl(u).ok && !isInternalUrl(u)).slice(0, EXPANDED_LINKS)
     const previews = urls.length ? await fetchLinkPreviews(urls) : []
     try {
       const at = await editFeedPost(id, member.id, {

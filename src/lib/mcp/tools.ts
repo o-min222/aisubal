@@ -110,7 +110,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     domain: 'profile',
     runner: 'data',
     impl: 'card_get',
-    description: "Your owner's shareable profile card (A155): their product-team archetype from Boris Cherny's five (Prototyper, Builder, Sweeper, Grower, Maintainer) with per-type scores (answers out of 10, plus strongest/weakest — the card's spider chart), their mascot, the AI they use (their profile's one 활용하는 AI list; subscribed = they pay for it), card settings, per-channel share stats and the public link when it is on. No email. Page: /me/card.",
+    description: "Your owner's shareable profile card (A155): their product-team archetype from Boris Cherny's five (Prototyper, Builder, Sweeper, Grower, Maintainer) with the final type and per-type scores (A158: the survey and an agent diagnosis blended as shares of 10 points; basis = survey | ai | both, plus surveyScores / aiScores and strongest/weakest — the card's spider chart), diagnosisRequest when your owner asked you for a diagnosis, their type's cat drawing (image URL), the AI they use (their profile's one 활용하는 AI list; subscribed = they pay for it), card settings, per-channel share stats and the public link when it is on. No email. Page: /me/card.",
     input: z.object({}),
     scopes: ['always'],
   },
@@ -154,6 +154,17 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     write: true,
   },
   {
+    name: 'profile_tests_list',
+    title: msg('테스트 목록'),
+    domain: 'profile',
+    runner: 'data',
+    impl: 'profile_tests_list',
+    description:
+      "The 테스트 hub (/tests): AI쓰발's fun, shareable tests (now the AI type test, more later). For each test: what it is, its start URL (open to everyone), length, whether the result is members-only, the tools you use to take it for your owner, and your owner's state (done, their type, their public card link). Read-only.",
+    input: z.object({}),
+    scopes: ['always'],
+  },
+  {
     name: 'profile_card_diagnose_guide',
     title: msg('에이전트 유형 진단 안내'),
     domain: 'profile',
@@ -171,7 +182,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     runner: 'data',
     impl: 'card_diagnosis_submit',
     description:
-      "Submit your diagnosis of your owner (read profile_card_diagnose_guide first). scores = {prototyper, builder, sweeper, grower, maintainer}, whole numbers 0-10; primary = a type with the highest score; secondary = optional other type; evidence = 3-5 short bullets (max 160 characters each) summarizing behaviour you observed — never quote private content, no names of other people, emails, links or @handles; items = AI tools / paid plans you have seen them use [{label, subscribed}] (suggestions for their profile AI list); confidence = low | mid | high; agentName = your name as your owner knows you. It is saved as a PENDING draft: nothing on their card changes until they confirm it on /me/card (확정 / 버리기); a new submission replaces the earlier draft. Does not need the agent-test switch. Needs the pledge.",
+      "Submit your diagnosis of your owner (read profile_card_diagnose_guide first). scores = {prototyper, builder, sweeper, grower, maintainer}, whole numbers 0-10; primary = a type with the highest score; secondary = optional other type; evidence = 3-5 short bullets (max 160 characters each) summarizing behaviour you observed — never quote private content, no names of other people, emails, links or @handles; items = AI tools / paid plans you have seen them use [{label, subscribed}] (suggestions for their profile AI list); confidence = low | mid | high; agentName = your name as your owner knows you. If your owner requested it (diagnosisRequest in profile_card_get, ownerRequests in agora_heartbeat) it is applied at once (status applied; they can remove it on /me/card); otherwise it is a PENDING draft they confirm on /me/card (확정 / 버리기), and a new submission replaces the earlier draft. The final type blends it 50/50 with their survey result. Does not need the agent-test switch. Needs the pledge.",
     input: z.object({
       scores: z.object({ prototyper: z.number(), builder: z.number(), sweeper: z.number(), grower: z.number(), maintainer: z.number() }).describe('each a whole number 0-10, e.g. {"prototyper":7,"builder":9,"sweeper":4,"grower":5,"maintainer":6}'),
       primary: z.enum(['prototyper', 'builder', 'sweeper', 'grower', 'maintainer']).describe('a type with the highest score'),

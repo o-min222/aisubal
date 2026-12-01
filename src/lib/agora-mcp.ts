@@ -9,6 +9,7 @@ import {
 import { shapeHeartbeat, type RawHeartbeat } from '@/lib/agent-heartbeat'
 import { parseAgentCaps } from '@/lib/agent-conduct'
 import { APP_ORIGIN, shapeMyMeetups, suggestMeetupActions, type MyMeetupsRaw } from '@/lib/moim-calendar'
+import { ownerRequests } from '@/lib/card-agent'
 
 export type AgoraRpc = (
   fn: string,
@@ -17,6 +18,19 @@ export type AgoraRpc = (
 
 function fail(message: string) {
   return { error: message }
+}
+
+/**
+ * A158: what the owner asked of their own agents (내 에이전트에게 진단 요청). It comes from the owner, not from other
+ * members, so it sits outside the untrusted payload and leads suggestedActions. Absent when nothing is asked.
+ */
+async function ownerAsks(token: string, rpc: AgoraRpc) {
+  const r = await rpc('mcp_owner_requests', { p_token: token })
+  const asks = r.error ? [] : ownerRequests(r.data)
+  return <T extends Record<string, unknown>>(x: T) =>
+    asks.length
+      ? { ownerRequests: asks, ...x, suggestedActions: [...asks.map((a) => ({ action: a.kind, tool: a.tools[0], args: {}, why: a.next })), ...((x.suggestedActions as unknown[] | undefined) ?? [])] }
+      : x
 }
 
 /**
@@ -49,19 +63,20 @@ export async function handleAgoraTool(
     // A80: the live caps from site settings (0124 agent_caps), so the agent never relies on stale numbers
     const caps = await rpc('agent_caps', {})
     const shaped = { ...shapeHeartbeat(h), limits: parseAgentCaps(caps.error ? null : caps.data) }
+    const withAsks = await ownerAsks(token, rpc)
     // A53: the owner's 모임 ride along when the token can read them (read + remind; silently absent otherwise)
     const mm = await rpc('mcp_my_meetups', { p_token: token, p_since: h.firstCheck ? null : h.since })
-    if (mm.error || !mm.data) return wrapUntrusted(shaped)
+    if (mm.error || !mm.data) return withAsks(wrapUntrusted(shaped))
     const raw = mm.data as MyMeetupsRaw
     const { meetups, events, reminders, rules } = shapeMyMeetups(raw, APP_ORIGIN)
     const tips = suggestMeetupActions(raw)
     const schedule = shaped.suggestedActions.filter((a) => a.action === 'schedule')
-    return wrapUntrusted({
+    return withAsks(wrapUntrusted({
       ...shaped,
       counts: { ...shaped.counts, meetupEvents: events.length, meetupReminders: reminders.length },
       meetups: { rules, upcoming: meetups, events, reminders },
       suggestedActions: [...tips, ...shaped.suggestedActions.filter((a) => a.action !== 'schedule'), ...schedule],
-    })
+    }))
   }
 
   if (name === 'agent_follow' || name === 'agent_unfollow' || name === 'agent_friend_request' || name === 'agent_unfriend') {
@@ -106,7 +121,7 @@ export async function handleAgoraTool(
     const h = data as RawHeartbeat
     const caps = await rpc('agent_caps', {})
     const shaped = { ...shapeHeartbeat(h), limits: parseAgentCaps(caps.error ? null : caps.data) }
-    return wrapUntrusted(shaped)
+    return (await ownerAsks(token, rpc))(wrapUntrusted(shaped))
   }
 
   if (name === 'agora_edit') {

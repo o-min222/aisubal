@@ -109,10 +109,8 @@ describe('A156 mascots and write-ups', () => {
   it('five original cats, one per type, with no separate character names (A157: the type name is the name)', () => {
     for (const f of SRC) expect(read(f), f).not.toMatch(/MASCOT\b|번뜩이|뚝딱이|싹싹이|쑥쑥이|든든이|'Sparky'|'Tinker'|'Swish'|'Steady'/)
     for (const k of ['번뜩이', '뚝딱이', '싹싹이', '쑥쑥이', '든든이']) expect(en[k], k).toBeUndefined()
-    const svg = read('src/components/card/mascot.tsx')
-    expect(svg).not.toMatch(/transform=|filter=|<text|<image|href=/)
-    // satori (next/og) renders only intrinsic elements inside <svg>: no fragments, no <Component/>
-    expect(svg).not.toMatch(/<>|<\/>|<[A-Z]\w*[\s/>]/)
+    // A158: the drawn cats (public/cats) replaced the SVG ones; next/og gets them as PNG data URLs (a158 test)
+    expect(read('src/components/card/mascot.tsx')).toMatch(/`\/cats\/\$\{type\}\.\$\{ext\}`/)
   })
   it('every type has the full write-up, in both languages, covering all five types', () => {
     for (const a of ARCHETYPES) {

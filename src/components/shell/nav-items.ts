@@ -5,6 +5,7 @@ import {
   Users,
   VenetianMask,
   BookOpen,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react'
 import { msg } from '@/i18n/translate'
@@ -32,6 +33,8 @@ export const SIDE_NAV: NavItem[] = [
   { href: '/moim', label: msg('모임'), icon: CalendarDays },
   { href: '/groups', label: msg('그룹'), icon: Users },
   { href: '/anon', label: msg('익명'), icon: VenetianMask },
+  // A158: fun shareable tests (src/lib/fun-tests.ts); a public page, so it opens outside the shell
+  { href: '/tests', label: msg('테스트'), icon: Sparkles },
 ]
 
 export function isActive(pathname: string, href: string) {

@@ -11,6 +11,7 @@ import { ARCHETYPES, ARCHETYPE_COPY, ARCHETYPE_SOURCE, LOCAL_QUIZ_KEY, PAIRING_L
 import { AI_SUGGESTIONS, AI_LIMIT, isPaidPlan } from '@/lib/profile-stack'
 import { Mascot } from './mascot'
 import { AgentDiagnose } from './agent-diagnose'
+import type { CardAgents, DiagnosisRequest } from '@/lib/data/cards'
 import type { ToolItem } from '@/lib/card-tools'
 
 /** what the browser gets from the server: question text and letter options, never the type behind a letter */
@@ -63,7 +64,7 @@ export function clearLocalQuiz() {
  * letters only and the server computes the type (members: saved to their card, tools to their profile AI list).
  * Signed-out visitors get the members-only gate; their answers wait in this browser (and on the waitlist row).
  */
-export function ArchetypeTest({ questions, signedIn, sharer, channel, prefill }: { questions: QuizQuestion[]; signedIn: boolean; sharer: TestSharer | null; channel: CardChannel | null; prefill: ToolItem[] | null }) {
+export function ArchetypeTest({ questions, signedIn, sharer, channel, prefill, agents = null, request = null }: { questions: QuizQuestion[]; signedIn: boolean; sharer: TestSharer | null; channel: CardChannel | null; prefill: ToolItem[] | null; agents?: CardAgents | null; request?: DiagnosisRequest | null }) {
   const t = useT()
   const router = useRouter()
   const stored = useLocalQuiz()
@@ -120,8 +121,8 @@ export function ArchetypeTest({ questions, signedIn, sharer, channel, prefill }:
         )}
         <button type="button" className="btn btn-primary min-h-[44px] rounded-full w-full justify-center" onClick={() => setStep(0)}><T>테스트 시작 (약 3분)</T></button>
         {!signedIn && <p className="ptest-note"><Lock className="w-3.5 h-3.5 inline -mt-0.5" /> <T>누구나 답할 수 있지만, 결과는 AI쓰발 멤버만 볼 수 있어요.</T></p>}
-        <p className="ptest-or"><span><T>또는</T></span></p>
-        <AgentDiagnose signedIn={signedIn} joinHref={joinHref(sharer, channel)} />
+        <p className="ptest-or"><span><T>선택 사항</T></span></p>
+        <AgentDiagnose signedIn={signedIn} joinHref={joinHref(sharer, channel)} agents={agents} request={request} />
         <p className="ptest-note">
           <T>유형 이름과 정의는 Boris Cherny의 글에서 왔고, 질문·설명·궁합은 AI쓰발이 그 글을 바탕으로 만든 해석이에요.</T>{' '}
           <a className="text-link" href={ARCHETYPE_SOURCE.url} target="_blank" rel="noreferrer"><T>원문 보기</T></a>

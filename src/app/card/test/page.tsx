@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { getMember } from '@/lib/auth'
-import { getPublicCard } from '@/lib/data/cards'
+import { getMyCard, getPublicCard } from '@/lib/data/cards'
 import { CARD_KEY_RE, cardChannel } from '@/lib/archetypes'
 import { clientQuestions } from '@/lib/archetype-quiz'
 import { getMyAiList } from '@/lib/data/profile-stack'
@@ -32,14 +32,14 @@ export default async function CardTestPage({ searchParams }: Props) {
   const t = await getT()
   const card = from && CARD_KEY_RE.test(from) ? await getPublicCard(from).catch(() => null) : null
   const sharer: TestSharer | null = card ? { key: card.key, name: card.name ?? t('AI쓰발 멤버') } : null
-  const prefill = viewer ? await getMyAiList(viewer.id).catch(() => null) : null
+  const [prefill, mine] = viewer ? await Promise.all([getMyAiList(viewer.id).catch(() => null), getMyCard(viewer.id).catch(() => null)]) : [null, null]
   return (
     <div className="teaser-page pcard-page">
       <Link href="/" className="teaser-logo" aria-label={t('AI쓰발')}>
         <Image src="/images/logo-black.png" alt={t('AI쓰발')} width={120} height={36} priority className="logo-ink h-8 w-auto" />
       </Link>
       <main className="pcard-main ptest">
-        <ArchetypeTest questions={clientQuestions(t)} signedIn={Boolean(viewer)} sharer={sharer} channel={cardChannel(ch)} prefill={prefill} />
+        <ArchetypeTest questions={clientQuestions(t)} signedIn={Boolean(viewer)} sharer={sharer} channel={cardChannel(ch)} prefill={prefill} agents={mine?.agents ?? null} request={mine?.request ?? null} />
       </main>
     </div>
   )

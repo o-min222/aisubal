@@ -4175,3 +4175,54 @@ html[data-topbar-hidden] .article-editor-bar { top: env(safe-area-inset-top, 0px
 .psource-line { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; font-weight: 600; color: var(--n-777); }
 .psource-evidence { font-size: 12.5px; color: var(--n-555); }
 .ptype-mascot .ptype-title { margin: 0; }
+
+/* A158: drawn cats (public/cats) on a tinted disc; the hub of shareable tests */
+.mascot { display: inline-flex; flex-shrink: 0; border-radius: 50%; position: relative; }
+.mascot > img { width: 100%; height: 100%; object-fit: contain; padding: 6%; display: block; user-select: none; }
+.pcard-type-mascot > .mascot, .ptype-mascot > .mascot { flex-shrink: 0; }
+.ftests { gap: 12px; }
+.ftests-head { padding: 4px 4px 6px; }
+.ftests-head h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--n-111); }
+.ftests-head p { margin: 4px 0 0; font-size: 14px; color: var(--n-666); word-break: keep-all; }
+.ftest { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+.ftest-thumbs { display: flex; }
+.ftest-thumbs > .mascot + .mascot { margin-left: -8px; }
+.ftest-thumbs > .mascot { box-shadow: 0 0 0 2px var(--bg-white); }
+.ftest-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ftest-title { margin: 0; font-size: 18px; font-weight: 800; color: var(--n-111); }
+.ftest-blurb { margin: 0; font-size: 14px; line-height: 1.55; color: var(--n-444); word-break: keep-all; }
+.ftest-meta { margin: 0; font-size: 12.5px; color: var(--n-888); }
+.ftest-mine { margin: 4px 0 0; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--n-555); }
+.ftest-mine b { color: var(--n-111); }
+.ftest-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ftests-more { margin: 2px 4px 0; font-size: 12.5px; color: var(--n-888); text-align: center; }
+/* A158: the survey + agent blend (radar layers, parts, the agent request panel) */
+.pradar-layer { fill: none; stroke-width: 1.5; stroke-dasharray: 4 3; stroke-linejoin: round; }
+.pradar-layer-survey { stroke: var(--n-888); }
+.pradar-layer-ai { stroke: var(--pcard-accent); opacity: .75; }
+.pradar-legend { display: flex; justify-content: center; gap: 14px; margin: -4px 0 2px; font-size: 11.5px; color: var(--n-888); }
+.pradar-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.pradar-key { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--pcard-accent); }
+.pradar-key-survey { border-top: 1.5px dashed var(--n-888); }
+.pradar-key-ai { border-top: 1.5px dashed var(--pcard-accent); opacity: .75; }
+.psource-agent { margin-left: 4px; color: var(--n-888); }
+.pparts p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.5; color: var(--n-444); word-break: keep-all; }
+.pparts-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pdiag-more { font-size: 13px; color: var(--n-666); }
+.pdiag-more summary { cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: 3px; }
+.pdiag-more summary::-webkit-details-marker { display: none; }
+.pdiag-more[open] summary { margin-bottom: 8px; }
+.pdiag-sent { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: 14px; line-height: 1.5; color: var(--n-222); word-break: keep-all; }
+.pdiag-sent svg { flex-shrink: 0; margin-top: 2px; color: #16a34a; }
+.pdiag-actions { display: flex; gap: 8px; }
+.ftest-agent { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--n-eee); }
+.ftest-agent .pdiag { margin: 0; }
+.ftest-mine small { color: var(--n-888); font-weight: 500; }
+
+/* fb054e6f: one of our own links, shown as a small in-app card instead of a raw URL */
+.internal-card { align-items: center; max-width: 100%; }
+.internal-card-icon { flex-shrink: 0; width: 36px; height: 36px; margin-left: 12px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--n-f0f0f0); color: var(--text-secondary); }
+.internal-card-body { padding: 10px 12px; }
+.internal-card-body .link-card-site { margin-bottom: 2px; min-width: 0; }
+.internal-card-title { font-weight: 500; font-size: 13.5px; -webkit-line-clamp: 2; word-break: break-word; }
+.internal-card .sk-line { display: block; height: 10px; border-radius: 4px; background: var(--n-eee); margin: 4px 0; animation: sk-pulse 1.2s ease-in-out infinite; }

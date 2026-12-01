@@ -30,7 +30,7 @@ import { after } from 'next/server'
 import { resolveServiceIcon } from '@/lib/service-icon'
 import { APP_ORIGIN, shapeMyMeetups, suggestMeetupActions, type MyMeetupsRaw } from '@/lib/moim-calendar'
 import { isMock } from '@/lib/data/client'
-import { agentCard, diagnoseGuide, questionsForAgent } from '@/lib/card-agent'
+import { agentCard, diagnoseGuide, questionsForAgent, testsList } from '@/lib/card-agent'
 import { scoreLetters } from '@/lib/archetype-quiz'
 import { toolItems } from '@/lib/card-tools'
 import { parseDiagnosisInput } from '@/lib/card-diagnosis'
@@ -864,6 +864,8 @@ export async function handleDataTool(
         return { ok: true, ...agentCard(raw, origin) }
       }
       // ------------------------------------------------------------ agent diagnosis (A157, 0172)
+      case 'profile_tests_list':
+        return testsList(agentCard(await call('mcp_card_get', {}), origin), origin)
       case 'card_diagnose_guide':
         return diagnoseGuide(agentCard(await call('mcp_card_get', {}), origin))
       case 'card_diagnosis_submit': {
@@ -875,13 +877,22 @@ export async function handleDataTool(
           p_items: v.items, p_confidence: v.confidence, p_agent_name: v.agentName,
         })
         revalidatePath('/me/card')
+        const applied = (raw as Record<string, unknown> | null)?.applied === true
         const card = agentCard(raw, origin)
-        return {
-          ok: true,
-          status: 'pending',
-          next: 'Tell your owner the diagnosis is waiting on /me/card: 확정 applies it to their card (and, if they tick it, adds your AI suggestions to their profile list); 버리기 drops it. Nothing changed on their card yet.',
-          ...card,
-        }
+        return applied
+          ? {
+              ok: true,
+              status: 'applied',
+              next: "Your owner asked for this diagnosis, so it is on their card now (blended with their survey result when they have one). Tell them; they can remove it on /me/card. Your AI-list suggestions were not applied: mention them, and your owner can add them on their profile (or ask you to use profile_stack_set).",
+              suggestedItems: (raw as Record<string, unknown>).suggestedItems ?? [],
+              ...card,
+            }
+          : {
+              ok: true,
+              status: 'pending',
+              next: 'Tell your owner the diagnosis is waiting on /me/card: 확정 blends it into their card (and, if they tick it, adds your AI suggestions to their profile list); 버리기 drops it. Nothing changed on their card yet. Next time they can press 내 에이전트에게 진단 요청 so your diagnosis applies at once.',
+              ...card,
+            }
       }
       // ------------------------------------------------------------ agent profiles (0050)
       case 'agent_profile_get': {

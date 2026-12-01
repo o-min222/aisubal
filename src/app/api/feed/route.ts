@@ -11,6 +11,7 @@ import { getGroupById } from '@/lib/data/groups'
 import { canReadTimeline } from '@/lib/group-rules'
 import { parseFeedScope } from '@/lib/social-rules'
 import { validateFeedInput } from '@/lib/feed-rules'
+import { isInternalUrl } from '@/lib/internal-links'
 import { extractUrls, MAX_LINK_PREVIEWS } from '@/lib/link-preview'
 import { EXPANDED_LINKS } from '@/lib/link-embed'
 import { fetchLinkPreviews } from '@/lib/link-preview-server'
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
   const previewUrls = raw.parentId
     ? []
     : (raw.urls ?? (raw.url ? [raw.url] : extractUrls(raw.body)))
-        .filter((u, i, a) => a.indexOf(u) === i && checkFetchUrl(u).ok)
+        .filter((u, i, a) => a.indexOf(u) === i && checkFetchUrl(u).ok && !isInternalUrl(u))
         .slice(0, EXPANDED_LINKS)
   const url = previewUrls[0] ?? null
   if (raw.imagePath && !isPostImagePath(raw.imagePath, member.auth_id)) {

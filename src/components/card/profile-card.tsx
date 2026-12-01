@@ -41,8 +41,8 @@ export function ProfileCard({ card }: { card: PublicCard }) {
             {a.secondary && <span className="pcard-badge-sub">+ {t(ARCHETYPE_COPY[a.secondary].name)}</span>}
           </p>
           <p className="pcard-identity">{t(copy.identity)}</p>
-          {/* A157: survey or agent diagnosis; the evidence only arrives here when the owner shows it */}
-          <ResultSource source={a.source} agentName={a.agentName} evidence={a.evidence} />
+          {/* A158: survey, agent diagnosis, or both blended; the evidence only arrives here when the owner shows it */}
+          <ResultSource archetype={a} evidence={a.evidence} />
           </div>
         </section>
       ) : (
@@ -54,7 +54,7 @@ export function ProfileCard({ card }: { card: PublicCard }) {
       {a && copy && (
         <section className="pcard-section">
           <h3 className="pcard-label"><T>성향</T></h3>
-          <ArchetypeRadar scores={a.scores} accent={copy.color} compact />
+          <ArchetypeRadar scores={a.scores} accent={copy.color} compact layers={a.basis === 'both' ? { survey: a.surveyScores, ai: a.aiScores } : undefined} />
         </section>
       )}
 
