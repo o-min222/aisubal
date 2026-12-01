@@ -5,7 +5,7 @@ import { T } from '@/i18n/t'
 import { useT } from '@/i18n/client'
 import { ARCHETYPES, ARCHETYPE_COPY, ARCHETYPE_SOURCE, BORIS_DEFINITION, BORIS_STAGES, COMPAT, STAGE_LABEL, type Archetype, type Scores, type Stage } from '@/lib/archetypes'
 import { ARCHETYPE_PROFILE } from '@/lib/archetype-profiles'
-import { MASCOT, Mascot } from './mascot'
+import { Mascot } from './mascot'
 import { ArchetypeRadar } from './archetype-radar'
 
 /**
@@ -18,17 +18,15 @@ export function TypeDetail({ type, secondary = null, scores = null }: { type: Ar
   const c = ARCHETYPE_COPY[type]
   const m = COMPAT[type]
   const p = ARCHETYPE_PROFILE[type]
-  const mascot = MASCOT[type]
   // the other four first (best match, complement, then the rest), the same type last
   const others = [m.best, m.complement, ...ARCHETYPES.filter((x) => x !== type && x !== m.best && x !== m.complement), type]
   return (
     <div className="ptype" style={{ '--pcard-accent': c.color } as React.CSSProperties}>
       <section className="ptype-block">
         <div className="ptype-mascot">
-          <Mascot type={type} size={112} title={t(mascot.name)} />
-          <p><b>{t(mascot.name)}</b> <span className="ptype-en">{mascot.en}</span><br /><span>{t(mascot.line)}</span></p>
+          <Mascot type={type} size={112} title={t(c.name)} />
+          <h2 className="ptype-title"><span className="pcard-dot" />{t(c.name)} {t(c.name) !== c.en && <span className="ptype-en">{c.en}</span>}</h2>
         </div>
-        <h2 className="ptype-title"><span className="pcard-dot" />{t(c.name)} {t(c.name) !== c.en && <span className="ptype-en">{c.en}</span>}</h2>
         <p className="ptype-identity">{t(c.identity)}</p>
         {scores && <ArchetypeRadar scores={scores} accent={c.color} />}
         <p className="ptype-desc">{t(c.description)}</p>

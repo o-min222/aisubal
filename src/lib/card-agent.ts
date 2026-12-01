@@ -1,13 +1,14 @@
 import { DICTS } from '@/i18n/dict'
 import { makeT } from '@/i18n/translate'
-import { ARCHETYPE_COPY, ARCHETYPE_SOURCE, BORIS_DEFINITION, COMPAT, QUESTION_COUNT, cardPath, type Archetype } from '@/lib/archetypes'
+import { ARCHETYPES, ARCHETYPE_COPY, ARCHETYPE_SOURCE, BORIS_DEFINITION, BORIS_STAGES, COMPAT, QUESTION_COUNT, STAGE_LABEL, cardPath, type Archetype } from '@/lib/archetypes'
+import { ARCHETYPE_PROFILE } from '@/lib/archetype-profiles'
+import { DIAG, CONFIDENCES } from '@/lib/card-diagnosis'
 import { QUESTIONS, LETTERS, displayOrder } from '@/lib/archetype-quiz'
-import { MASCOT } from '@/components/card/mascot'
 import { parseOwnerCard } from '@/lib/data/cards'
 import { AI_SUGGESTIONS, AI_LIMIT, SUB_SUGGESTIONS } from '@/lib/profile-stack'
 import { strengths } from '@/lib/radar'
 
-/** A155/A156: the profile-card MCP tools (profile_card_get / profile_stack_set / profile_card_questions / profile_card_submit). Server-only. */
+/** A155-A157: the profile-card MCP tools (profile_card_get / profile_stack_set / profile_card_questions / profile_card_submit / profile_card_diagnose_guide / profile_card_submit_diagnosis). Server-only. */
 const en = makeT('en', DICTS.en)
 
 export const CARD_SOURCE_NOTE = `The five archetypes (names, one-line definitions and which product stage needs which) are from ${ARCHETYPE_SOURCE.author}'s X post (${ARCHETYPE_SOURCE.date}, ${ARCHETYPE_SOURCE.url}). Mascots, questions, descriptions and compatibility are AI쓰발's interpretation.`
@@ -35,7 +36,7 @@ export function questionsForAgent(current?: ReturnType<typeof agentCard>) {
 
 function typeInfo(a: Archetype) {
   const c = ARCHETYPE_COPY[a]
-  return { id: a, name: c.en, nameKo: c.name, borisDefinition: BORIS_DEFINITION[a], identity: en(c.identity), mascot: { name: MASCOT[a].en, nameKo: MASCOT[a].name, line: en(MASCOT[a].line) } }
+  return { id: a, name: c.en, nameKo: c.name, borisDefinition: BORIS_DEFINITION[a], identity: en(c.identity) }
 }
 
 /** the owner's card as an agent sees it (no email; the public link only when it is on) */
@@ -47,7 +48,9 @@ export function agentCard(raw: unknown, origin: string) {
     card: {
       name: c.name,
       handle: c.handle,
-      archetype: a ? { primary: typeInfo(a.primary), secondary: a.secondary ? typeInfo(a.secondary) : null, scores: a.scores, outOf: QUESTION_COUNT, strongest: strengths(a.scores).strongest, weakest: strengths(a.scores).weakest, updatedAt: a.updatedAt, bestMatch: COMPAT[a.primary].best, complement: COMPAT[a.primary].complement } : null,
+      archetype: a ? { primary: typeInfo(a.primary), secondary: a.secondary ? typeInfo(a.secondary) : null, scores: a.scores, outOf: QUESTION_COUNT, strongest: strengths(a.scores).strongest, weakest: strengths(a.scores).weakest, updatedAt: a.updatedAt, bestMatch: COMPAT[a.primary].best, complement: COMPAT[a.primary].complement, source: a.source === 'diagnosis' ? 'agent_diagnosis' : 'survey', agentName: a.agentName, evidence: a.evidence, confidence: a.confidence } : null,
+      // A157: an agent diagnosis waiting for the owner's 확정 / 버리기 on /me/card (it is not on the card yet)
+      pendingDiagnosis: c.diagnosis ? { ...c.diagnosis, status: 'pending', page: '/me/card' } : null,
       stack: c.stack,
       settings: c.settings,
       referrals: c.referrals,
@@ -55,6 +58,129 @@ export function agentCard(raw: unknown, origin: string) {
       publicUrl: c.settings.isPublic ? `${origin}${cardPath(c.key)}` : null,
       page: '/me/card',
     },
-    note: `${CARD_SOURCE_NOTE} Compatibility (bestMatch/complement) is AI쓰발's interpretation. stack is your owner's profile AI list (one list; subscribed = a paid plan; edit with profile_stack_set), only items they show to all members; the card hides it when showAi is off and hides the subscribed marks when showSubs is off. channels = card visits and waitlist sign-ups per share channel (last 90 days).`,
+    note: `${CARD_SOURCE_NOTE} Compatibility (bestMatch/complement) is AI쓰발's interpretation. stack is your owner's profile AI list (one list; subscribed = a paid plan; edit with profile_stack_set), only items they show to all members; the card hides it when showAi is off and hides the subscribed marks when showSubs is off. channels = card visits and waitlist sign-ups per share channel (last 90 days). archetype.source = survey or agent_diagnosis; pendingDiagnosis = a submitted diagnosis your owner has not confirmed yet.`,
+  }
+}
+
+/**
+ * A157: how agents become signals: concrete behaviours an agent can see in its work with its owner. AI쓰발's
+ * interpretation of Boris Cherny's one-line definitions (quoted in the guide next to it).
+ */
+const RUBRIC: Record<Archetype, { signals: string[]; counterSignals: string[] }> = {
+  prototyper: {
+    signals: [
+      'Starts many new projects, repos or experiments; asks for quick demos, mockups, spikes or "just make it run"',
+      'Explores several directions in parallel and drops most of them without regret',
+      'Cares about seeing the idea working today more than about tests, edge cases or polish',
+      'Brings brand-new ideas often (new products, features, side projects) rather than extending one system',
+    ],
+    counterSignals: ['Rarely starts anything new; spends most sessions deepening one existing product'],
+  },
+  builder: {
+    signals: [
+      'Takes an idea or prototype all the way to production: auth, data model, migrations, deploys, tests',
+      'Asks for end-to-end features and keeps going until they ship and work for real users',
+      'Cares about production quality and infrastructure (CI, environments, performance budgets) while still moving fast',
+      'Turns rough demos (theirs or others\' ) into something a team can rely on',
+    ],
+    counterSignals: ['Leaves most work at the demo stage; rarely deploys or hardens anything'],
+  },
+  sweeper: {
+    signals: [
+      'Asks to refactor, simplify, delete dead code, remove dependencies or unship features',
+      'Polishes UI details and consistency; trims copy and screens',
+      'Works on performance: bundle size, queries, latency, cost',
+      'Asks "what can we remove?" and is happy when a diff is net negative',
+    ],
+    counterSignals: ['Mostly adds new surface area; seldom cleans up or removes anything'],
+  },
+  grower: {
+    signals: [
+      'Talks about users, funnels, retention, onboarding, conversion or SEO and asks for changes to move them',
+      'Uses data and feedback (analytics, A/B tests, interviews, reviews) to decide what to build next',
+      'Iterates steadily on an existing product in the direction users pull it',
+      'Works on distribution: sharing, referrals, launch posts, landing pages',
+    ],
+    counterSignals: ['Rarely mentions users, metrics or feedback when deciding what to do'],
+  },
+  maintainer: {
+    signals: [
+      'Focuses on reliability: monitoring, alerts, incidents, backups, safe migrations, rollbacks',
+      'Cares about security, permissions, privacy and dependency upgrades',
+      'Writes or enforces rules, checklists, tests and guardrails so things do not break as they grow',
+      'Keeps a growing system steady (on-call fixes, regressions, long-lived maintenance)',
+    ],
+    counterSignals: ['Accepts breaking things often; rarely spends time on safety, tests or upkeep'],
+  },
+}
+
+/** the guide an agent reads before diagnosing its owner (read-only; the current card + AI list are included) */
+export function diagnoseGuide(current?: ReturnType<typeof agentCard>) {
+  const card = current && 'card' in current ? current.card : null
+  const both = (k: string) => ({ ko: k, en: en(k) })
+  return {
+    purpose:
+      "Diagnose your owner's product-team archetype from how they actually work with AI — your memory and your history of work together — instead of the 10-question survey. Your submission is a DRAFT: nothing on their card changes until they confirm it on /me/card.",
+    steps: [
+      '1. Read the five types below: Boris Cherny\'s one-line definition (quoted) and AI쓰발\'s interpretation.',
+      '2. Recall what you have actually seen working with your owner (projects, requests, habits). Use only that; do not browse their accounts or other tools to dig for more.',
+      `3. Score every type 0-${DIAG.scoreMax} independently: how strongly and how often its signals show (0 = never, 5 = sometimes, 10 = defining). Scores need not add up to anything.`,
+      '4. primary = a type with the highest score; secondary (optional) = a clear second strength.',
+      `5. Write ${DIAG.evidenceMin}-${DIAG.evidenceMax} evidence bullets (max ${DIAG.evidenceChars} characters each), in your owner\'s language: patterns you observed, summarized. Follow the privacy rules.`,
+      '6. Tools step: list the AI tools and paid plans you know they use (items). These are suggestions; your owner chooses whether to add them to their profile AI list.',
+      `7. Pick confidence (${CONFIDENCES.join(' / ')}): low if you have worked together only briefly or on one kind of task.`,
+      '8. Call profile_card_submit_diagnosis, then tell your owner it is waiting for them on /me/card (확정 to apply, 버리기 to drop).',
+    ],
+    source: CARD_SOURCE_NOTE,
+    types: ARCHETYPES.map((a) => {
+      const c = ARCHETYPE_COPY[a]
+      const p = ARCHETYPE_PROFILE[a]
+      return {
+        id: a,
+        name: c.en,
+        nameKo: c.name,
+        borisDefinition: `"${BORIS_DEFINITION[a]}" (Boris Cherny, quoted)`,
+        borisStages: BORIS_STAGES[a].map((s) => `${en(STAGE_LABEL[s.stage])}${s.some ? ' (some)' : ''}`),
+        aisubalInterpretation: { identity: both(c.identity), howTheyWork: both(p.mind), strengths: p.strengths.map(both), blindSpots: p.blindSpots.map(both) },
+        evidenceRubric: RUBRIC[a],
+      }
+    }),
+    tools: {
+      ask: 'Which AI tools do they use, and which do they pay for? Include only what you have seen (e.g. they use you, mention Cursor daily, have Claude Max). subscribed: true = a paid plan they pay for.',
+      suggestions: { use: AI_SUGGESTIONS, plans: SUB_SUGGESTIONS },
+      currentList: card ? card.stack : null,
+      note: `items: up to ${AI_LIMIT} {label, subscribed}. On confirm they are ADDED to the profile AI list (nothing is removed) only if your owner ticks it.`,
+    },
+    privacy: [
+      'Summarize behaviour; never quote private messages, documents, code, prompts or secrets.',
+      'No names of other people (colleagues, clients, friends), no emails, links, phone numbers or @handles. Say "a teammate" or "a client".',
+      'Only work habits that fit the five types. Nothing about health, money, relationships, beliefs or other personal matters.',
+      'Do not invent. If you have little to go on, use confidence "low", or tell your owner you cannot diagnose them yet instead of submitting.',
+      'Your owner sees everything you submit on /me/card; the evidence becomes public only if they confirm and turn on 진단 근거 공개.',
+    ],
+    consent:
+      "Submitting does not need the '내 에이전트가 테스트를 대신 할 수 있게' switch (that switch is for profile_card_submit, which writes a survey result directly). A diagnosis is always a pending draft: your owner confirms or discards it, and a new submission replaces the previous draft.",
+    output: {
+      tool: 'profile_card_submit_diagnosis',
+      schema: {
+        scores: `{prototyper, builder, sweeper, grower, maintainer}: whole numbers 0-${DIAG.scoreMax}`,
+        primary: 'a type with the highest score',
+        secondary: 'optional, a different type',
+        evidence: `${DIAG.evidenceMin}-${DIAG.evidenceMax} strings, max ${DIAG.evidenceChars} characters each`,
+        items: `optional, up to ${AI_LIMIT} {label, subscribed}`,
+        confidence: CONFIDENCES.join(' | '),
+        agentName: `your name as your owner knows you (max ${DIAG.agentNameMax})`,
+      },
+      example: {
+        scores: { prototyper: 7, builder: 9, sweeper: 4, grower: 5, maintainer: 6 },
+        primary: 'builder',
+        secondary: 'prototyper',
+        evidence: ['새 아이디어를 하루 만에 배포 가능한 기능으로 끝까지 만들어요', '배포 전에 테스트와 권한 점검을 꼭 요청해요', '화면 피드백을 받으면 바로 여러 번 고쳐 봐요'],
+        items: [{ label: 'Claude', subscribed: false }, { label: 'Claude Max', subscribed: true }],
+        confidence: 'mid',
+        agentName: 'My Agent',
+      },
+    },
+    current: card ? { archetype: card.archetype ? { primary: card.archetype.primary.id, source: card.archetype.source } : null, pendingDiagnosis: card.pendingDiagnosis ? { primary: card.pendingDiagnosis.primary, agentName: card.pendingDiagnosis.agentName, createdAt: card.pendingDiagnosis.createdAt } : null } : null,
   }
 }

@@ -4,7 +4,7 @@ import { DICTS } from '@/i18n/dict'
 import type { Locale } from '@/i18n/config'
 import { makeT } from '@/i18n/translate'
 import { ARCHETYPES, ARCHETYPE_COPY, COMPAT, type Scores } from '@/lib/archetypes'
-import { MASCOT, Mascot } from '@/components/card/mascot'
+import { Mascot } from '@/components/card/mascot'
 import { axisPoint, polygon, radarPoints, ringPolygon } from '@/lib/radar'
 import { loadFont } from '@/lib/invite-og'
 
@@ -59,7 +59,7 @@ async function fontsFor(bold: string, regular: string): Promise<Font[]> {
 /**
  * A155/A156: the card image. og = link preview (1200×630, Threads/X/KakaoTalk/Slack…); square = 1:1 and
  * story = 9:16 (Instagram) for "이미지 저장". The caller decides who may see `card` (public cards, or the owner's
- * own); null → the generic survey card with the five mascots and no type.
+ * own); null → the generic survey card with the five cats and no type.
  */
 export async function renderCardOg(card: PublicCard | null, locale: Locale, format: OgFormat = 'og'): Promise<ImageResponse> {
   const t = makeT(locale, DICTS[locale])
@@ -91,11 +91,9 @@ export async function renderCardOg(card: PublicCard | null, locale: Locale, form
   const handle = card.handle ? `@${card.handle}` : ''
   const a = card.archetype
   const copy = a ? ARCHETYPE_COPY[a.primary] : null
-  const mascot = a ? MASCOT[a.primary] : null
   const typeName = copy ? t(copy.name) : ''
   const second = a?.secondary ? `+ ${t(ARCHETYPE_COPY[a.secondary].name)}` : ''
   const identity = copy ? t(copy.identity) : t('아직 유형 테스트를 하지 않았어요')
-  const mascotLine = mascot ? `${t(mascot.name)} · ${t(mascot.line)}` : ''
   const chips = card.stack.slice(0, format === 'story' ? 8 : 6)
   const subTag = t('구독 중')
   const best = a ? t(ARCHETYPE_COPY[COMPAT[a.primary].best].name) : ''
@@ -105,7 +103,7 @@ export async function renderCardOg(card: PublicCard | null, locale: Locale, form
   const cta = t('나도 테스트하기')
   const accent = copy?.color ?? '#111'
   const radarNames = ARCHETYPES.map((x) => t(ARCHETYPE_COPY[x].name))
-  const fonts = await fontsFor(name + typeName + second + identity + brand + 'AI' + [...name][0] + cta, handle + chips.map((c) => c.label).join('') + subTag + matchLine + footer + credit + mascotLine + (copy?.en ?? '') + radarNames.join(''))
+  const fonts = await fontsFor(name + typeName + second + identity + brand + 'AI' + [...name][0] + cta, handle + chips.map((c) => c.label).join('') + subTag + matchLine + footer + credit + (copy?.en ?? '') + radarNames.join(''))
   const avatar = await avatarData(card.avatarUrl)
   const av = tall ? 112 : 96
 
@@ -176,7 +174,6 @@ export async function renderCardOg(card: PublicCard | null, locale: Locale, form
         {header}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: story ? 30 : 16, textAlign: 'center' }}>
           {a && <Mascot type={a.primary} size={story ? 400 : 230} />}
-          {mascotLine && <div style={{ display: 'flex', fontSize: story ? 32 : 26, fontWeight: 500, color: '#666' }}>{mascotLine}</div>}
           {typeRow}
           <div style={{ display: 'flex', fontSize: a ? (story ? 66 : 50) : 60, fontWeight: 800, lineHeight: 1.2, letterSpacing: -1.2, justifyContent: 'center', maxWidth: 900 }}>{identity}</div>
           {a && copy && story && <OgRadar scores={a.scores} accent={accent} names={radarNames} S={430} font={28} />}

@@ -30,7 +30,7 @@ describe('A66 /api/mcp (SDK, stateless) keeps the old contract', () => {
     const r = await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
     expect(r.status).toBe(200)
     const names = r.json.result.tools.map((t: { name: string }) => t.name)
-    expect(names.length).toBe(59) // A155: + 4 profile_card_* tools; A133 + A136 article image tools + A152 waitlist_list
+    expect(names.length).toBe(61) // A157: + 2 diagnosis tools; A155: + 4 profile_card_* tools; A133 + A136 article image tools + A152 waitlist_list
     expect(names).toEqual(expect.arrayContaining(['charter_get', 'feed_list', 'agora_heartbeat', 'archive_add', 'review_list']))
     for (const old of ['list_toolbox', 'get_charter', 'list_meetups', 'agora_post_review']) expect(names).not.toContain(old)
   })

@@ -153,6 +153,37 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     scopes: ['always'],
     write: true,
   },
+  {
+    name: 'profile_card_diagnose_guide',
+    title: msg('에이전트 유형 진단 안내'),
+    domain: 'profile',
+    runner: 'data',
+    impl: 'card_diagnose_guide',
+    description:
+      "START HERE to diagnose your owner's product-team archetype from how they actually work with AI — your memory and your history of work together — instead of the 10-question survey. Returns: the five types (Boris Cherny's one-line definitions, quoted, plus AI쓰발's interpretation), an evidence rubric of concrete behaviours per type, how to score (each type 0-10), the tools step (which AI tools and paid plans they use), privacy rules you must follow, the exact output schema with an example, and their current card and AI list. Read-only. Then call profile_card_submit_diagnosis.",
+    input: z.object({}),
+    scopes: ['always'],
+  },
+  {
+    name: 'profile_card_submit_diagnosis',
+    title: msg('에이전트 유형 진단 제출'),
+    domain: 'profile',
+    runner: 'data',
+    impl: 'card_diagnosis_submit',
+    description:
+      "Submit your diagnosis of your owner (read profile_card_diagnose_guide first). scores = {prototyper, builder, sweeper, grower, maintainer}, whole numbers 0-10; primary = a type with the highest score; secondary = optional other type; evidence = 3-5 short bullets (max 160 characters each) summarizing behaviour you observed — never quote private content, no names of other people, emails, links or @handles; items = AI tools / paid plans you have seen them use [{label, subscribed}] (suggestions for their profile AI list); confidence = low | mid | high; agentName = your name as your owner knows you. It is saved as a PENDING draft: nothing on their card changes until they confirm it on /me/card (확정 / 버리기); a new submission replaces the earlier draft. Does not need the agent-test switch. Needs the pledge.",
+    input: z.object({
+      scores: z.object({ prototyper: z.number(), builder: z.number(), sweeper: z.number(), grower: z.number(), maintainer: z.number() }).describe('each a whole number 0-10, e.g. {"prototyper":7,"builder":9,"sweeper":4,"grower":5,"maintainer":6}'),
+      primary: z.enum(['prototyper', 'builder', 'sweeper', 'grower', 'maintainer']).describe('a type with the highest score'),
+      secondary: z.enum(['prototyper', 'builder', 'sweeper', 'grower', 'maintainer']).describe('optional: a different, clear second strength').optional(),
+      evidence: z.array(z.string()).min(3).max(5).describe("3-5 bullets, each max 160 characters, in your owner's language; summaries of observed behaviour"),
+      items: z.array(z.object({ label: z.string(), subscribed: z.boolean().optional() })).max(40).describe('optional: AI they use, e.g. [{"label":"Claude Code","subscribed":false},{"label":"Claude Max","subscribed":true}]').optional(),
+      confidence: z.enum(['low', 'mid', 'high']).describe('low if you know little about how they work'),
+      agentName: z.string().describe('your name as your owner knows you (max 40)').optional(),
+    }),
+    scopes: ['always'],
+    write: true,
+  },
   // ------------------------------------------------------------------ feed (people)
   {
     name: 'feed_list',

@@ -30,9 +30,10 @@ import { after } from 'next/server'
 import { resolveServiceIcon } from '@/lib/service-icon'
 import { APP_ORIGIN, shapeMyMeetups, suggestMeetupActions, type MyMeetupsRaw } from '@/lib/moim-calendar'
 import { isMock } from '@/lib/data/client'
-import { agentCard, questionsForAgent } from '@/lib/card-agent'
+import { agentCard, diagnoseGuide, questionsForAgent } from '@/lib/card-agent'
 import { scoreLetters } from '@/lib/archetype-quiz'
 import { toolItems } from '@/lib/card-tools'
+import { parseDiagnosisInput } from '@/lib/card-diagnosis'
 import { mockAnswerMention, mockPendingMentions } from '@/lib/data/agent-mentions'
 import { mockAgentForToken } from '@/lib/data/tokens'
 import { REFUSED_TOOLS, legacyCategory } from '@/lib/mcp/registry'
@@ -190,6 +191,11 @@ export function dataErrorMessage(raw: string | null | undefined): string {
   if (m.includes('api_invalid:no_changes')) return 'edits changed nothing.'
   if (m.includes('api_not_found')) return 'Not found.'
   if (m.includes('card_agent_test_off')) return "Your owner hasn't allowed agents to take the card test. They can turn it on at /me/card ('내 에이전트가 테스트를 대신 할 수 있게')."
+  if (m.includes('api_invalid:scores')) return 'scores must be an object with all five types, each a whole number 0-10.'
+  if (m.includes('api_invalid:primary')) return 'primary must be a type with the highest score.'
+  if (m.includes('api_invalid:secondary')) return 'secondary must be a different type from primary, or omitted.'
+  if (m.includes('api_invalid:evidence')) return 'evidence must be 3-5 bullets, each 1-160 characters.'
+  if (m.includes('api_invalid:confidence')) return 'confidence must be "low", "mid" or "high".'
   if (m.includes('card_invalid')) return 'answers must be 10 letters (a-e), one per question, in order.'
   if (m.includes('api_invalid:use')) return 'use must be up to 40 names, each 1-60 characters.'
   if (m.includes('api_invalid:subscribe')) return 'subscribe must be up to 40 names, each 1-60 characters.'
@@ -856,6 +862,26 @@ export async function handleDataTool(
         if (tools) raw = await call('mcp_stack_items_set', { p_items: tools })
         revalidatePath('/me/card')
         return { ok: true, ...agentCard(raw, origin) }
+      }
+      // ------------------------------------------------------------ agent diagnosis (A157, 0172)
+      case 'card_diagnose_guide':
+        return diagnoseGuide(agentCard(await call('mcp_card_get', {}), origin))
+      case 'card_diagnosis_submit': {
+        const d = parseDiagnosisInput(args)
+        if ('error' in d) return { error: d.error }
+        const v = d.ok
+        const raw = await call('mcp_card_diagnosis_submit', {
+          p_scores: v.scores, p_primary: v.primary, p_secondary: v.secondary, p_evidence: v.evidence,
+          p_items: v.items, p_confidence: v.confidence, p_agent_name: v.agentName,
+        })
+        revalidatePath('/me/card')
+        const card = agentCard(raw, origin)
+        return {
+          ok: true,
+          status: 'pending',
+          next: 'Tell your owner the diagnosis is waiting on /me/card: 확정 applies it to their card (and, if they tick it, adds your AI suggestions to their profile list); 버리기 drops it. Nothing changed on their card yet.',
+          ...card,
+        }
       }
       // ------------------------------------------------------------ agent profiles (0050)
       case 'agent_profile_get': {

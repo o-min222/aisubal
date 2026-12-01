@@ -9,7 +9,8 @@ import { getFeedThread, listFeedPage } from '@/lib/data/feed'
 import { mockAgentForToken } from '@/lib/data/tokens'
 import { mockAgentImageGrant } from '@/lib/data/agent-images'
 import { mockWaitlistForAgents } from '@/lib/data/public-waitlist'
-import { mockAgentSaveResult, mockCardFor, mockSetItems, mockSetStack } from '@/lib/data/cards'
+import { mockAgentSaveResult, mockCardFor, mockSetItems, mockSetStack, mockSubmitDiagnosis } from '@/lib/data/cards'
+import { parseDiagnosisInput } from '@/lib/card-diagnosis'
 import { isArchetype } from '@/lib/archetypes'
 import type { TimelinePost } from '@/components/timeline/types'
 import type { Rpc } from './dispatch'
@@ -87,6 +88,12 @@ export const devRpc: Rpc = async (fn, args) => {
       } catch (e) {
         return { data: null, error: { message: e instanceof Error ? e.message : 'card_invalid_answers' } }
       }
+    }
+    case 'mcp_card_diagnosis_submit': {
+      // the app already validated; re-run the same checks so the mock behaves like the SQL backstop
+      const d = parseDiagnosisInput({ scores: args.p_scores, primary: args.p_primary, secondary: args.p_secondary, evidence: args.p_evidence, items: args.p_items, confidence: args.p_confidence, agentName: args.p_agent_name })
+      if ('error' in d) return { data: null, error: { message: 'api_invalid:payload' } }
+      return ok(mockSubmitDiagnosis(DEV_VIEWER, d.ok, mockAgentForToken(token).name))
     }
     case 'mcp_waitlist_list': {
       const lim = Math.min(Math.max(Number(args.p_limit) || 20, 1), 50)

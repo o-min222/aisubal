@@ -6,7 +6,8 @@ import { useT } from '@/i18n/client'
 import { ARCHETYPE_COPY, COMPAT } from '@/lib/archetypes'
 import type { PublicCard } from '@/lib/data/cards'
 import { ArchetypeRadar } from './archetype-radar'
-import { MASCOT, Mascot } from './mascot'
+import { Mascot } from './mascot'
+import { ResultSource } from './agent-diagnose'
 
 /**
  * A155: the shareable profile card — flat and minimal (Threads / LinkedIn style). Same markup on the
@@ -32,7 +33,7 @@ export function ProfileCard({ card }: { card: PublicCard }) {
 
       {a && copy ? (
         <section className="pcard-type pcard-type-mascot">
-          <Mascot type={a.primary} size={88} title={t(MASCOT[a.primary].name)} />
+          <Mascot type={a.primary} size={88} title={t(copy.name)} />
           <div>
           <p className="pcard-badge">
             <span className="pcard-dot" />
@@ -40,6 +41,8 @@ export function ProfileCard({ card }: { card: PublicCard }) {
             {a.secondary && <span className="pcard-badge-sub">+ {t(ARCHETYPE_COPY[a.secondary].name)}</span>}
           </p>
           <p className="pcard-identity">{t(copy.identity)}</p>
+          {/* A157: survey or agent diagnosis; the evidence only arrives here when the owner shows it */}
+          <ResultSource source={a.source} agentName={a.agentName} evidence={a.evidence} />
           </div>
         </section>
       ) : (

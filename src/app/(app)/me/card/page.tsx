@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getUserState } from '@/lib/auth'
 import { claimWaitlistQuiz, getMyCard } from '@/lib/data/cards'
+import { getMyAiList } from '@/lib/data/profile-stack'
 import { SubPageHeader } from '@/components/shell/sub-nav-layout'
 import { msg } from '@/i18n/translate'
 import { getT } from '@/i18n/server'
@@ -20,6 +21,7 @@ export default async function MyCardPage({ searchParams }: { searchParams: Promi
   // A156: no result yet → a survey taken before joining (same email on the waitlist) fills it
   if (card && !card.archetype) card = (await claimWaitlistQuiz(state.member.id).catch(() => null)) ?? card
   const t = await getT()
+  const aiList = card?.diagnosis ? await getMyAiList(state.member.id).catch(() => []) : []
   if (!card) {
     return (
       <>
@@ -31,7 +33,7 @@ export default async function MyCardPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <SubPageHeader title={msg('내 프로필 카드')} description={msg('쓰는 AI와 제품 조직 유형을 담은 카드를 만들어 공유해요.')} />
-      <CardOwner key={card.archetype?.updatedAt ?? 'none'} initial={card} saved={(await searchParams).saved === '1'} />
+      <CardOwner key={`${card.archetype?.updatedAt ?? 'none'}:${card.diagnosis?.createdAt ?? ''}`} initial={card} aiList={aiList} saved={(await searchParams).saved === '1'} />
     </>
   )
 }

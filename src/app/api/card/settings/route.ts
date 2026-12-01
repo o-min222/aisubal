@@ -3,7 +3,7 @@ import { getMember } from '@/lib/auth'
 import { setCardSettings, type CardSettings } from '@/lib/data/cards'
 import { te } from '@/i18n/server'
 
-const KEYS = ['isPublic', 'showAi', 'showSubs', 'agentTest'] as const
+const KEYS = ['isPublic', 'showAi', 'showSubs', 'agentTest', 'showEvidence'] as const
 
 /** A155: card settings (public link on/off, which stack groups show, whether my agent may take the test for me) */
 export async function PATCH(req: Request) {

@@ -39,8 +39,6 @@ const dict: Record<string, string> = {
   "보증인 서명 · 내 닉네임 ‘{ownerName}’을 적어 주세요": "Guarantor signature · type your nickname ‘{ownerName}’",
   "보증인의 기록에 잇는 중…": "Linking to the guarantor's record…",
   "복사": "Copy",
-  "복사됨": "Copied",
-  "복사하지 못했어요. 직접 선택해서 복사해 주세요.": "Couldn't copy. Select it and copy it yourself.",
   "복사했어요.": "Copied.",
   "복사했어요. 토큰은 다른 사람과 공유하지 마세요.": "Copied. Never share your token with anyone.",
   "불러오는 중…": "Loading…",
@@ -323,5 +321,7 @@ const dict: Record<string, string> = {
   "주인 AI 스택 고치기": "Edit owner's AI stack",
   "유형 테스트 질문 보기": "View type test questions",
   "유형 테스트 제출": "Submit type test",
+  "에이전트 유형 진단 안내": "Agent type diagnosis guide",
+  "에이전트 유형 진단 제출": "Submit agent type diagnosis",
 }
 export default dict

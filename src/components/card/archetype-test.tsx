@@ -10,6 +10,7 @@ import { tn, useT } from '@/i18n/client'
 import { ARCHETYPES, ARCHETYPE_COPY, ARCHETYPE_SOURCE, LOCAL_QUIZ_KEY, PAIRING_LABEL, pairing, type Archetype, type CardChannel } from '@/lib/archetypes'
 import { AI_SUGGESTIONS, AI_LIMIT, isPaidPlan } from '@/lib/profile-stack'
 import { Mascot } from './mascot'
+import { AgentDiagnose } from './agent-diagnose'
 import type { ToolItem } from '@/lib/card-tools'
 
 /** what the browser gets from the server: question text and letter options, never the type behind a letter */
@@ -119,6 +120,8 @@ export function ArchetypeTest({ questions, signedIn, sharer, channel, prefill }:
         )}
         <button type="button" className="btn btn-primary min-h-[44px] rounded-full w-full justify-center" onClick={() => setStep(0)}><T>테스트 시작 (약 3분)</T></button>
         {!signedIn && <p className="ptest-note"><Lock className="w-3.5 h-3.5 inline -mt-0.5" /> <T>누구나 답할 수 있지만, 결과는 AI쓰발 멤버만 볼 수 있어요.</T></p>}
+        <p className="ptest-or"><span><T>또는</T></span></p>
+        <AgentDiagnose signedIn={signedIn} joinHref={joinHref(sharer, channel)} />
         <p className="ptest-note">
           <T>유형 이름과 정의는 Boris Cherny의 글에서 왔고, 질문·설명·궁합은 AI쓰발이 그 글을 바탕으로 만든 해석이에요.</T>{' '}
           <a className="text-link" href={ARCHETYPE_SOURCE.url} target="_blank" rel="noreferrer"><T>원문 보기</T></a>
@@ -244,17 +247,22 @@ function ToolsStep({ signedIn, prefill, busy, onBack, onDone }: { signedIn: bool
 }
 
 /** signed-out visitors after the survey: no result, no type anywhere — join first */
-export function ResultGate({ sharer, channel, onRetake }: { sharer: TestSharer | null; channel: CardChannel | null; onRetake?: () => void }) {
+/** the waitlist link, credited to whoever shared the card (and the channel it came through) */
+function joinHref(sharer: TestSharer | null, channel: CardChannel | null) {
   const qs = new URLSearchParams({ from: 'card' })
   if (sharer) qs.set('ref', sharer.key)
   if (sharer && channel) qs.set('ch', channel)
+  return `/join?${qs.toString()}`
+}
+
+export function ResultGate({ sharer, channel, onRetake }: { sharer: TestSharer | null; channel: CardChannel | null; onRetake?: () => void }) {
   return (
     <div className="ptest-gate">
       <div className="ptest-mascots ptest-mascots-gate" aria-hidden>{ARCHETYPES.map((a) => <Mascot key={a} type={a} size={64} />)}</div>
       <p className="ptest-gate-lock"><Lock className="w-4 h-4" /> <T>답변을 저장했어요</T></p>
       <h1 className="ptest-title"><T>결과는 AI쓰발 멤버만 볼 수 있어요</T></h1>
       <p className="ptest-sub"><T>다섯 캐릭터 중 누가 나일까요? 멤버가 되면 저장한 답변으로 내 유형, 캐릭터, 성향 차트가 담긴 카드가 바로 만들어져요.</T></p>
-      <Link href={`/join?${qs.toString()}`} className="btn btn-primary min-h-[44px] rounded-full w-full justify-center"><T>대기 명단에 올리기</T></Link>
+      <Link href={joinHref(sharer, channel)} className="btn btn-primary min-h-[44px] rounded-full w-full justify-center"><T>대기 명단에 올리기</T></Link>
       <Link href="/?next=%2Fme%2Fcard" className="btn btn-secondary min-h-[44px] rounded-full w-full justify-center"><T>초대 코드가 있어요</T></Link>
       <p className="ptest-note"><T>AI쓰발은 초대받은 사람만 들어올 수 있어요. 대기 명단에 올리면 자리가 날 때 초대 코드를 보내 드려요. 이미 멤버라면 로그인하면 돼요.</T> <Link href="/?next=%2Fme%2Fcard" className="text-link"><T>로그인</T></Link></p>
       {onRetake && <button type="button" className="text-link ptest-again" onClick={onRetake}><T>처음부터 다시 답하기</T></button>}

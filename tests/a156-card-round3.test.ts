@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { ARCHETYPES } from '@/lib/archetypes'
 import { QUESTIONS, clientQuestions, scoreLetters } from '@/lib/archetype-quiz'
 import { ARCHETYPE_PROFILE } from '@/lib/archetype-profiles'
-import { MASCOT } from '@/components/card/mascot'
 import { mergeToolItems, toolItems } from '@/lib/card-tools'
 import { itemsFromLists } from '@/lib/data/profile-stack'
 import { parseCard } from '@/lib/data/cards'
@@ -107,11 +106,9 @@ describe('A156 migrations', () => {
 })
 
 describe('A156 mascots and write-ups', () => {
-  it('five original mascots with ko/en names and lines', () => {
-    for (const a of ARCHETYPES) {
-      expect(MASCOT[a].en).toMatch(/^[A-Z][a-z]+$/)
-      for (const k of [MASCOT[a].name, MASCOT[a].line]) expect(en[k], k).toBeTruthy()
-    }
+  it('five original cats, one per type, with no separate character names (A157: the type name is the name)', () => {
+    for (const f of SRC) expect(read(f), f).not.toMatch(/MASCOT\b|번뜩이|뚝딱이|싹싹이|쑥쑥이|든든이|'Sparky'|'Tinker'|'Swish'|'Steady'/)
+    for (const k of ['번뜩이', '뚝딱이', '싹싹이', '쑥쑥이', '든든이']) expect(en[k], k).toBeUndefined()
     const svg = read('src/components/card/mascot.tsx')
     expect(svg).not.toMatch(/transform=|filter=|<text|<image|href=/)
     // satori (next/og) renders only intrinsic elements inside <svg>: no fragments, no <Component/>
