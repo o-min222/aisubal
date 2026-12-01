@@ -3,10 +3,12 @@
 import { ExternalLink } from 'lucide-react'
 import { T } from '@/i18n/t'
 import { useT } from '@/i18n/client'
-import { ARCHETYPE_COPY, ARCHETYPE_SOURCE, BORIS_DEFINITION, BORIS_STAGES, COMPAT, STAGE_LABEL, type Archetype } from '@/lib/archetypes'
+import { ARCHETYPE_COPY, ARCHETYPE_SOURCE, BORIS_DEFINITION, BORIS_STAGES, COMPAT, STAGE_LABEL, type Archetype, type Scores } from '@/lib/archetypes'
+import { ArchetypeRadar } from './archetype-radar'
 
 /** A155: what a type means. Boris Cherny's line is quoted as-is and linked; everything else is labelled as ours. */
-export function TypeDetail({ type, secondary = null }: { type: Archetype; secondary?: Archetype | null }) {
+/** scores: draw the radar here (the test result page; the card pages draw it on the card itself) */
+export function TypeDetail({ type, secondary = null, scores = null }: { type: Archetype; secondary?: Archetype | null; scores?: Scores | null }) {
   const t = useT()
   const c = ARCHETYPE_COPY[type]
   const m = COMPAT[type]
@@ -15,6 +17,7 @@ export function TypeDetail({ type, secondary = null }: { type: Archetype; second
       <section className="ptype-block">
         <h2 className="ptype-title"><span className="pcard-dot" />{t(c.name)} {t(c.name) !== c.en && <span className="ptype-en">{c.en}</span>}</h2>
         <p className="ptype-identity">{t(c.identity)}</p>
+        {scores && <ArchetypeRadar scores={scores} accent={c.color} />}
         <p className="ptype-desc">{t(c.description)}</p>
         <ul className="ptype-strengths">{c.strengths.map((s) => <li key={s}>{t(s)}</li>)}</ul>
         {secondary && (

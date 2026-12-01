@@ -83,7 +83,7 @@ export function ArchetypeTest({ signedIn, sharer }: { signedIn: boolean; sharer:
     return (
       <div className="ptest-result">
         <p className="ptest-kicker"><T>내 유형은</T></p>
-        <TypeDetail type={result.primary} secondary={result.secondary} />
+        <TypeDetail type={result.primary} secondary={result.secondary} scores={result.scores} />
         {sharer?.primary && pair && (
           <section className="ptype-block pvs">
             <h3 className="pcard-label"><T s="{name}님과 나" vars={{ name: sharer.name }} /> <span className="ptype-ours"><T>AI쓰발 해석</T></span></h3>

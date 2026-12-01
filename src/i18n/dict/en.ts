@@ -3197,6 +3197,9 @@ const en: Record<string, string> = {
   "이 브라우저에 저장된 결과가 있어요: {type}": "There's a saved result in this browser: {type}",
   "카드로 가져오기": "Add to my card",
   "{stage} (일부)": "{stage} (some)",
+  "성향": "Tendencies",
+  "가장 강한 성향: {strong} ({max}/{total}) · 가장 약한 성향: {weak} ({min}/{total})": "Strongest: {strong} ({max}/{total}) · Weakest: {weak} ({min}/{total})",
+  "카드의 AI는 프로필의 ‘활용하는 AI’·‘구독 중인 서비스’ 목록 그대로예요. 프로필에서 고치면 카드도 바뀌어요.": "The card's AI comes straight from your profile's ‘AI I use’ and ‘Subscriptions’ lists. Edit them on your profile and the card follows.",
 }
 
 

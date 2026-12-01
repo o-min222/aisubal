@@ -5,6 +5,7 @@ import { T } from '@/i18n/t'
 import { useT } from '@/i18n/client'
 import { ARCHETYPE_COPY, COMPAT } from '@/lib/archetypes'
 import type { PublicCard } from '@/lib/data/cards'
+import { ArchetypeRadar } from './archetype-radar'
 
 /**
  * A155: the shareable profile card — flat and minimal (Threads / LinkedIn style). Same markup on the
@@ -39,6 +40,13 @@ export function ProfileCard({ card }: { card: PublicCard }) {
       ) : (
         <section className="pcard-type pcard-type-empty">
           <p className="pcard-identity"><T>아직 유형 테스트를 하지 않았어요</T></p>
+        </section>
+      )}
+
+      {a && copy && (
+        <section className="pcard-section">
+          <h3 className="pcard-label"><T>성향</T></h3>
+          <ArchetypeRadar scores={a.scores} accent={copy.color} compact />
         </section>
       )}
 

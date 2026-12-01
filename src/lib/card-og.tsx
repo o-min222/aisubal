@@ -3,7 +3,8 @@ import { getPublicCard } from '@/lib/data/cards'
 import { DICTS } from '@/i18n/dict'
 import type { Locale } from '@/i18n/config'
 import { makeT } from '@/i18n/translate'
-import { ARCHETYPE_COPY, CARD_KEY_RE, COMPAT } from '@/lib/archetypes'
+import { ARCHETYPES, ARCHETYPE_COPY, CARD_KEY_RE, COMPAT, type Scores } from '@/lib/archetypes'
+import { axisPoint, polygon, radarPoints, ringPolygon } from '@/lib/radar'
 import { loadFont } from '@/lib/invite-og'
 
 const SIZE = { width: 1200, height: 630 }
@@ -20,6 +21,32 @@ async function avatarData(url: string | null): Promise<string | null> {
   } catch {
     return null
   }
+}
+
+/** simplified spider chart: rings, axes, the shape; type names as positioned divs (no SVG text in next/og) */
+function OgRadar({ scores, accent, names }: { scores: Scores; accent: string; names: string[] }) {
+  const S = 250
+  const c = S / 2
+  const r = 78
+  const pts = radarPoints(scores, c, c, r)
+  return (
+    <div style={{ position: 'relative', width: S, height: S, display: 'flex' }}>
+      <svg width={S} height={S} viewBox={`0 0 ${S} ${S}`} xmlns="http://www.w3.org/2000/svg">
+        {[1, 2 / 3, 1 / 3].map((k) => <polygon key={k} points={ringPolygon(c, c, r * k)} fill="none" stroke="#e5e5e5" strokeWidth={2} />)}
+        {ARCHETYPES.map((a, i) => {
+          const p = axisPoint(i, c, c, r)
+          return <line key={a} x1={c} y1={c} x2={p.x} y2={p.y} stroke="#eeeeee" strokeWidth={2} />
+        })}
+        <polygon points={polygon(pts)} fill={accent} fillOpacity={0.2} stroke={accent} strokeWidth={4} strokeLinejoin="round" />
+      </svg>
+      {ARCHETYPES.map((a, i) => {
+        const p = axisPoint(i, c, c, r + 26)
+        return (
+          <div key={a} style={{ position: 'absolute', left: p.x - 60, top: p.y - 14, width: 120, display: 'flex', justifyContent: 'center', fontSize: 19, fontWeight: 500, color: '#666' }}>{names[i]}</div>
+        )
+      })}
+    </div>
+  )
 }
 
 /**
@@ -59,14 +86,15 @@ export async function renderCardOg(key: string, locale: Locale): Promise<ImageRe
   const typeName = copy ? t(copy.name) : ''
   const second = a?.secondary ? `+ ${t(ARCHETYPE_COPY[a.secondary].name)}` : ''
   const identity = copy ? t(copy.identity) : t('아직 유형 테스트를 하지 않았어요')
-  const chips = [...card.ai, ...card.subs].filter((v, i, arr) => arr.indexOf(v) === i).slice(0, 7)
+  const chips = [...card.ai, ...card.subs].filter((v, i, arr) => arr.indexOf(v) === i).slice(0, 6)
   const best = a ? t(ARCHETYPE_COPY[COMPAT[a.primary].best].name) : ''
   const comp = a ? t(ARCHETYPE_COPY[COMPAT[a.primary].complement].name) : ''
   const matchLine = a ? `${t('잘 맞는 유형')}  ${best} · ${comp}` : ''
   const footer = `aisubal.vercel.app/card/${card.key}`.slice(0, 48)
   const accent = copy?.color ?? '#111'
+  const radarNames = ARCHETYPES.map((x) => t(ARCHETYPE_COPY[x].name))
   const bold = await loadFont(name + typeName + second + identity + brand + 'AI' + [...name][0])
-  const reg = await loadFont(handle + chips.join('') + matchLine + footer + credit + (copy?.en ?? ''), 500)
+  const reg = await loadFont(handle + chips.join('') + matchLine + footer + credit + (copy?.en ?? '') + radarNames.join(''), 500)
   const fonts = [bold && { name: 'NotoKR', data: bold, weight: 800 as const, style: 'normal' as const }, reg && { name: 'NotoKR', data: reg, weight: 500 as const, style: 'normal' as const }].filter(Boolean) as { name: string; data: ArrayBuffer; weight: 800 | 500; style: 'normal' }[]
   const avatar = await avatarData(card.avatarUrl)
 
@@ -87,7 +115,8 @@ export async function renderCardOg(key: string, locale: Locale): Promise<ImageRe
           <div style={{ fontSize: 30, fontWeight: 800, color: '#111' }}>{brand}</div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, flex: 1 }}>
           {copy && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 34, fontWeight: 800 }}>
               <div style={{ width: 22, height: 22, borderRadius: 99, background: accent }} />
@@ -96,7 +125,9 @@ export async function renderCardOg(key: string, locale: Locale): Promise<ImageRe
               {second && <div style={{ display: 'flex', fontSize: 28, fontWeight: 800, color: '#666' }}>{second}</div>}
             </div>
           )}
-          <div style={{ fontSize: locale === 'ko' ? 60 : 54, fontWeight: 800, lineHeight: 1.18, letterSpacing: -1.2 }}>{identity}</div>
+          <div style={{ fontSize: a ? (locale === 'ko' ? 52 : 46) : 56, fontWeight: 800, lineHeight: 1.18, letterSpacing: -1.2 }}>{identity}</div>
+        </div>
+        {a && copy && <OgRadar scores={a.scores} accent={accent} names={radarNames} />}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>

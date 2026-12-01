@@ -3,8 +3,9 @@ import { makeT } from '@/i18n/translate'
 import { ARCHETYPE_COPY, ARCHETYPE_SOURCE, BORIS_DEFINITION, COMPAT, QUESTIONS, displayOrder, scoreAnswers, type Archetype, type TestResult } from '@/lib/archetypes'
 import { cardPath } from '@/lib/archetypes'
 import { parseOwnerCard } from '@/lib/data/cards'
+import { strengths } from '@/lib/radar'
 
-/** A155: the profile-card MCP tools (profile_card_get / profile_card_stack_set / profile_card_questions / profile_card_submit). */
+/** A155: the profile-card MCP tools (profile_card_get / profile_stack_set / profile_card_questions / profile_card_submit). */
 const LETTERS = ['a', 'b', 'c', 'd', 'e'] as const
 const en = makeT('en', DICTS.en)
 
@@ -55,13 +56,13 @@ export function agentCard(raw: unknown, origin: string) {
     card: {
       name: c.name,
       handle: c.handle,
-      archetype: a ? { primary: typeInfo(a.primary), secondary: a.secondary ? typeInfo(a.secondary) : null, scores: a.scores, updatedAt: a.updatedAt, bestMatch: COMPAT[a.primary].best, complement: COMPAT[a.primary].complement } : null,
+      archetype: a ? { primary: typeInfo(a.primary), secondary: a.secondary ? typeInfo(a.secondary) : null, scores: a.scores, outOf: QUESTIONS.length, strongest: strengths(a.scores).strongest, weakest: strengths(a.scores).weakest, updatedAt: a.updatedAt, bestMatch: COMPAT[a.primary].best, complement: COMPAT[a.primary].complement } : null,
       stack: { use: c.ai, subscribe: c.subs },
       settings: c.settings,
       referrals: c.referrals,
       publicUrl: c.settings.isPublic ? `${origin}${cardPath(c.key)}` : null,
       page: '/me/card',
     },
-    note: `${CARD_SOURCE_NOTE} Compatibility (bestMatch/complement) is AI쓰발's interpretation. stack lists only items your owner shows to all members; the card shows them only when showAi/showSubs are on.`,
+    note: `${CARD_SOURCE_NOTE} Compatibility (bestMatch/complement) is AI쓰발's interpretation. stack is your owner's profile AI lists (edit with profile_stack_set), only items they show to all members; the card shows them only when showAi/showSubs are on.`,
   }
 }

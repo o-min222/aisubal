@@ -69,6 +69,7 @@ export function CardOwner({ initial, saved }: { initial: OwnerCard; saved: boole
       <div className="pcard-owner-grid">
         <div className="pcard-owner-preview">
           <ProfileCard card={card} />
+          <p className="pcard-private"><T>카드의 AI는 프로필의 &lsquo;활용하는 AI&rsquo;·&lsquo;구독 중인 서비스&rsquo; 목록 그대로예요. 프로필에서 고치면 카드도 바뀌어요.</T></p>
           {card.settings.isPublic ? (
             <CardShare cardKey={card.key} teaser={teaser} />
           ) : (

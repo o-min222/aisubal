@@ -28,6 +28,7 @@ export const RENAMED_TOOLS: Readonly<Record<string, string>> = {
   get_charter: 'charter_get',
   agent_profile_get: 'profile_get',
   agent_profile_update: 'profile_update',
+  profile_card_stack_set: 'profile_stack_set',
   search_posts: 'feed_list',
   read_post: 'feed_get',
   list_meetups: 'meetup_list',

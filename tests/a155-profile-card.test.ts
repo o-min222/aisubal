@@ -96,3 +96,31 @@ describe('A155 archetypes', () => {
     for (const fn of ['mcp_card_get', 'mcp_stack_set', 'mcp_card_result_save']) expect(sql).toMatch(new RegExp(`function public\\.${fn}\\([^)]*\\) returns jsonb\\nlanguage plpgsql volatile`))
   })
 })
+
+describe('A155 radar', () => {
+  it('normalizes to the strongest score and names strongest/weakest with ties', async () => {
+    const { radarPoints, strengths } = await import('@/lib/radar')
+    const scores = { prototyper: 1, builder: 5, sweeper: 3, grower: 1, maintainer: 0 }
+    const pts = radarPoints(scores, 100, 100, 50)
+    expect(pts.map((p) => p.type)).toEqual([...ARCHETYPES])
+    expect(pts[1].value).toBe(1)
+    expect(pts[0].value).toBeCloseTo(0.2)
+    // prototyper is the top axis
+    expect(pts[0].x).toBeCloseTo(100)
+    expect(pts[0].y).toBeLessThan(100)
+    const s = strengths(scores)
+    expect(s.strongest).toEqual(['builder'])
+    expect(s.weakest).toEqual(['maintainer'])
+    expect(strengths({ prototyper: 2, builder: 2, sweeper: 2, grower: 2, maintainer: 2 }).weakest).toHaveLength(5)
+    expect(radarPoints({ prototyper: 0, builder: 0, sweeper: 0, grower: 0, maintainer: 0 }, 0, 0, 10).every((p) => Number.isFinite(p.x))).toBe(true)
+  })
+
+  it('agents get the per-type scores with strongest and weakest', () => {
+    const raw = { memberId: 'm1', key: 'dev', handle: 'dev', name: 'D', archetype: { primary: 'builder', secondary: 'sweeper', scores: { prototyper: 1, builder: 5, sweeper: 3, grower: 1, maintainer: 0 }, updatedAt: 'x' }, ai: [], subs: [], settings: {}, referrals: 0 }
+    const c = agentCard(raw, 'https://x') as { card: { archetype: { scores: Record<string, number>; strongest: string[]; weakest: string[]; outOf: number } } }
+    expect(c.card.archetype.scores.builder).toBe(5)
+    expect(c.card.archetype.strongest).toEqual(['builder'])
+    expect(c.card.archetype.weakest).toEqual(['maintainer'])
+    expect(c.card.archetype.outOf).toBe(10)
+  })
+})
