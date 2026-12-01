@@ -20,8 +20,10 @@ const NETWORKS: { id: CardChannel; label: string; glyph: string; href: (url: str
   { id: 'facebook', label: 'Facebook', glyph: 'f', href: (u) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(u)}` },
 ]
 
-export function ShareButton({ cardKey, text, linkOn = true, own = false, onEnablePublic }: {
+export function ShareButton({ cardKey, text, linkOn = true, own = false, onEnablePublic, variant = 'primary' }: {
   cardKey: string
+  /** t442u: primary = the big 공유하기 at the end of the owner's story; light = a small link under the visitor CTA */
+  variant?: 'primary' | 'light'
   text: string
   linkOn?: boolean
   own?: boolean
@@ -85,14 +87,20 @@ export function ShareButton({ cardKey, text, linkOn = true, own = false, onEnabl
 
   return (
     <div className="pshare-one">
-      <div className="pshare-row">
-        <button type="button" className="btn btn-primary min-h-[48px] rounded-full flex-1 justify-center pshare-main" onClick={() => void share()}>
-          <Share2 className="w-4 h-4" /> <T>공유하기</T>
+      {variant === 'light' ? (
+        <button type="button" className="pshare-light" onClick={() => void share()}>
+          <Share2 className="w-3.5 h-3.5" /> <T>이 카드 공유하기</T>
         </button>
-        <button type="button" className="btn btn-secondary min-h-[48px] min-w-[48px] rounded-full justify-center" aria-label={t('공유 옵션 더 보기')} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-          <MoreHorizontal className="w-5 h-5" />
-        </button>
-      </div>
+      ) : (
+        <div className="pshare-row">
+          <button type="button" className="btn btn-primary min-h-[52px] rounded-full flex-1 justify-center pshare-main" onClick={() => void share()}>
+            <Share2 className="w-4 h-4" /> <T>공유하기</T>
+          </button>
+          <button type="button" className="btn btn-secondary min-h-[52px] min-w-[52px] rounded-full justify-center" aria-label={t('공유 옵션 더 보기')} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+            <MoreHorizontal className="w-5 h-5" />
+          </button>
+        </div>
+      )}
       {open && (
         <div className="pshare-backdrop" onClick={() => setOpen(false)}>
           <div ref={sheet} className="pshare-sheet" role="dialog" aria-modal="true" aria-label={t('공유하기')} onClick={(e) => e.stopPropagation()}>

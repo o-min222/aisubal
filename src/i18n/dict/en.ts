@@ -3526,6 +3526,15 @@ const en: Record<string, string> = {
   "덜어내는 감각이 비슷해서 리뷰가 빨라요.": "Your sense of what to cut is alike, so reviews go fast.",
   "같은 숫자를 보며 비슷한 질문을 던져요.": "You watch the same numbers and ask similar questions.",
   "같은 곳에서 위험을 봐서 대화가 짧아요.": "You see risk in the same places, so conversations are short.",
+  "내 결과를 친구에게 보여 주세요": "Show your result to friends",
+  "링크를 받은 사람은 이 카드를 끝까지 읽고 자기 유형도 검사해 볼 수 있어요.": "Whoever gets the link can read your whole card, then check their own type.",
+  "에이전트 평가 받기 · 관리": "Agent assessments · manage",
+  "카드 설정 · 공유 반응": "Card settings · share stats",
+  "나는 무슨 유형일까?": "What's my type?",
+  "{name}님은 {type} 유형이에요. 나는 어떤 유형인지 10문항으로 알아보세요.": "{name} is a {type}. Find out your own type in 10 questions.",
+  "나도 검사하기": "Check my type",
+  "이 카드 공유하기": "Share this card",
+  "{type}는 이런 사람이에요": "What a {type} is like",
 }
 
 

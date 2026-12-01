@@ -13,7 +13,8 @@ import { ArchetypeRadar } from './archetype-radar'
  * stages in detail, working with each type, growth tips, compatibility) is labelled AI쓰발 해석.
  */
 /** scores: draw the radar here (the test result page; the card pages draw it on the card itself) */
-export function TypeDetail({ type, secondary = null, scores = null }: { type: Archetype; secondary?: Archetype | null; scores?: Scores | null }) {
+/** story (A162/t442u): inside the read-through card, whose hero already shows the cat, name and one-liner */
+export function TypeDetail({ type, secondary = null, scores = null, story = false }: { type: Archetype; secondary?: Archetype | null; scores?: Scores | null; story?: boolean }) {
   const t = useT()
   const c = ARCHETYPE_COPY[type]
   const m = COMPAT[type]
@@ -21,13 +22,19 @@ export function TypeDetail({ type, secondary = null, scores = null }: { type: Ar
   // the other four first (best match, complement, then the rest), the same type last
   const others = [m.best, m.complement, ...ARCHETYPES.filter((x) => x !== type && x !== m.best && x !== m.complement), type]
   return (
-    <div className="ptype" style={{ '--pcard-accent': c.color } as React.CSSProperties}>
+    <div className={`ptype${story ? ' ptype-story' : ''}`} style={{ '--pcard-accent': c.color } as React.CSSProperties}>
       <section className="ptype-block">
-        <div className="ptype-mascot">
-          <Mascot type={type} size={112} title={t(c.name)} />
-          <h2 className="ptype-title"><span className="pcard-dot" />{t(c.name)} {t(c.name) !== c.en && <span className="ptype-en">{c.en}</span>}</h2>
-        </div>
-        <p className="ptype-identity">{t(c.identity)}</p>
+        {story ? (
+          <h3 className="pstory-h"><T s="{type}는 이런 사람이에요" vars={{ type: t(c.name) }} /></h3>
+        ) : (
+          <>
+            <div className="ptype-mascot">
+              <Mascot type={type} size={112} title={t(c.name)} />
+              <h2 className="ptype-title"><span className="pcard-dot" />{t(c.name)} {t(c.name) !== c.en && <span className="ptype-en">{c.en}</span>}</h2>
+            </div>
+            <p className="ptype-identity">{t(c.identity)}</p>
+          </>
+        )}
         {scores && <ArchetypeRadar scores={scores} accent={c.color} />}
         <p className="ptype-desc">{t(c.description)}</p>
         <ul className="ptype-strengths">{c.strengths.map((s) => <li key={s}>{t(s)}</li>)}</ul>
@@ -74,7 +81,7 @@ export function TypeDetail({ type, secondary = null, scores = null }: { type: Ar
       </section>
 
       <section className="ptype-block">
-        <h3 className="pcard-label"><T>잘 맞는 사람</T> <span className="ptype-ours"><T>AI쓰발 해석</T></span></h3>
+        <h3 className="pcard-label">{story ? <T>잘 맞는 유형</T> : <T>잘 맞는 사람</T>} <span className="ptype-ours"><T>AI쓰발 해석</T></span></h3>
         <ul className="ptype-matches">
           <li><b><span className="pcard-match-dot" style={{ background: ARCHETYPE_COPY[m.best].color }} />{t(ARCHETYPE_COPY[m.best].name)}</b> · <T>찰떡 파트너</T><p>{t(m.bestWhy)}</p></li>
           <li><b><span className="pcard-match-dot" style={{ background: ARCHETYPE_COPY[m.complement].color }} />{t(ARCHETYPE_COPY[m.complement].name)}</b> · <T>보완 관계</T><p>{t(m.complementWhy)}</p></li>

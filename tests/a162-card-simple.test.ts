@@ -58,7 +58,7 @@ describe('A162 (t439u/t440u) result-first card and one share button', () => {
   it('no show-AI / show-plans switches; the card always shows the AI list with plans', () => {
     expect(read('src/app/(app)/me/card/card-owner.tsx')).not.toMatch(/showAi|showSubs/)
     expect(read('src/app/api/card/settings/route.ts')).not.toMatch(/'showAi'|'showSubs'/)
-    expect(read('src/components/card/profile-card.tsx')).toMatch(/card\.stack\.length > 0/)
+    expect(read('src/components/card/card-story.tsx')).toMatch(/card\.stack\.length > 0/)
   })
   it('one 공유하기: native share sheet first, else the sheet with copy / SNS / images', () => {
     const b = read('src/components/card/share-button.tsx')
@@ -68,9 +68,19 @@ describe('A162 (t439u/t440u) result-first card and one share button', () => {
     expect(read('src/app/(app)/me/card/card-owner.tsx')).toMatch(/<ShareButton/)
     expect(read('src/app/card/[key]/page.tsx')).toMatch(/<ShareButton/)
   })
-  it('everything below the result folds into <details> sections', () => {
-    const o = read('src/app/(app)/me/card/card-owner.tsx')
-    expect((o.match(/<details className="pres-sec"/g) ?? []).length).toBeGreaterThanOrEqual(4)
+  it('t442u: one read-through story, all expanded, in order; the share (or the visitor CTA) comes last', () => {
+    const story = read('src/components/card/card-story.tsx')
+    expect(story).not.toMatch(/<details/)
+    const at = (re: RegExp) => story.search(re)
+    const order = [/className="pres-hero"/, /<ArchetypeRadar/, /<TypeDetail [^>]*story/, /에이전트들의 평가/, /쓰는 AI/, /<ChemistryList/, /className="pstory-end"/].map(at)
+    expect(order.every((i) => i > 0)).toBe(true)
+    expect(order).toEqual([...order].sort((x, y) => x - y))
+    const owner = read('src/app/(app)/me/card/card-owner.tsx')
+    expect(owner.indexOf('<ShareButton')).toBeLessThan(owner.indexOf('className="powner-tools"'))
+    expect(owner.indexOf('<CardStory')).toBeLessThan(owner.indexOf('className="powner-tools"'))
+    const pub = read('src/app/card/[key]/page.tsx')
+    expect(pub).toMatch(/나는 무슨 유형일까\?/)
+    expect(pub).toMatch(/variant="light"/)
   })
 })
 

@@ -12,10 +12,8 @@ import { DICTS } from '@/i18n/dict'
 import { makeT } from '@/i18n/translate'
 import { getLocale, getT } from '@/i18n/server'
 import { PublicChrome } from '@/components/shell/public-chrome'
-import { ProfileCard } from '@/components/card/profile-card'
-import { TypeDetail } from '@/components/card/type-detail'
+import { CardStory } from '@/components/card/card-story'
 import { ShareButton } from '@/components/card/share-button'
-import { ChemistryList } from '@/components/card/chemistry-list'
 import { shareText } from '@/lib/card-share-text'
 import { MyVsYours } from '@/components/card/archetype-test'
 
@@ -69,40 +67,29 @@ export default async function CardPage({ params, searchParams }: Props) {
   // the survey link keeps the referral (card key) and the channel that brought this visitor
   const testHref = `/card/test?from=${encodeURIComponent(card.key)}${channel ? `&ch=${channel}` : ''}`
 
+  // t442u: the visitor reads the whole card, then the end makes them curious about their own type
+  const end = isOwner ? (
+    <>
+      <ShareButton cardKey={card.key} text={text} own />
+      <Link href="/me/card" className="text-link pstory-end-link">{t('카드 설정')}</Link>
+    </>
+  ) : (
+    <>
+      {card.archetype && viewerType && <MyVsYours owner={card.archetype.primary} ownerName={name} viewerType={viewerType} />}
+      <p className="pstory-end-title">{viewerType ? t('내 카드도 만들어 보세요') : t('나는 무슨 유형일까?')}</p>
+      {!viewerType && <p className="pstory-end-sub">{t('{name}님은 {type} 유형이에요. 나는 어떤 유형인지 10문항으로 알아보세요.', { name, type: card.archetype ? t(ARCHETYPE_COPY[card.archetype.primary].name) : t('AI쓰발 멤버') })}</p>}
+      <Link href={viewer ? (viewerType ? '/me/card' : '/card/test') : testHref} className="btn btn-primary min-h-[52px] rounded-full w-full justify-center pstory-cta">
+        {viewer ? (viewerType ? t('내 카드 보기') : t('나도 검사하기')) : t('나도 검사하기')} →
+      </Link>
+      {!viewer && <p className="pcard-cta-sub">{t('3분이면 끝나요. 누구나 답할 수 있고, 결과는 AI쓰발 멤버가 되면 볼 수 있어요.')}</p>}
+      <ShareButton cardKey={card.key} text={text} variant="light" />
+    </>
+  )
+
   return (
     <PublicChrome viewer={viewer}>
       <div className="pres-page">
-      <ProfileCard card={card} action={<ShareButton cardKey={card.key} text={text} own={isOwner} />} />
-      {!isOwner && (
-        <section className="pcard-cta">
-          <p className="pcard-cta-title">{viewerType ? t('내 카드도 만들어 보세요') : t('나는 어떤 유형일까?')}</p>
-          <Link href={viewer ? (viewerType ? '/me/card' : '/card/test') : testHref} className="btn btn-primary min-h-[44px] rounded-full w-full justify-center">
-            {viewer ? (viewerType ? t('내 카드 보기') : t('테스트하고 내 카드 만들기')) : t('나도 테스트하기')}
-          </Link>
-          {!viewer && <p className="pcard-cta-sub">{t('3분이면 끝나요. 누구나 답할 수 있고, 결과는 AI쓰발 멤버가 되면 볼 수 있어요.')}</p>}
-        </section>
-      )}
-      {isOwner && (
-        <Link href="/me/card" className="btn btn-secondary min-h-[44px] rounded-full w-full justify-center">
-          {t('카드 설정')}
-        </Link>
-      )}
-      {card.archetype && !isOwner && viewerType && <MyVsYours owner={card.archetype.primary} ownerName={name} viewerType={viewerType} />}
-      {/* A162: the rest folds away under the result */}
-      <div className="pres-sections">
-        {card.archetype && card.chemistry.length > 0 && (
-          <details className="pres-sec" open>
-            <summary>{t('{name}님과 잘 맞는 사람', { name })}<small>{card.chemistry.length}</small></summary>
-            <ChemistryList me={card.archetype.primary} people={card.chemistry} owner={false} name={name} />
-          </details>
-        )}
-        {card.archetype && (
-          <details className="pres-sec">
-            <summary>{t('{type} 자세히', { type: t(ARCHETYPE_COPY[card.archetype.primary].name) })}</summary>
-            <TypeDetail type={card.archetype.primary} secondary={card.archetype.secondary} />
-          </details>
-        )}
-      </div>
+        <CardStory card={card} owner={false} end={end} />
       </div>
     </PublicChrome>
   )

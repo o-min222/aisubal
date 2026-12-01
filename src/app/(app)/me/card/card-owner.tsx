@@ -8,11 +8,9 @@ import { T } from '@/i18n/t'
 import { msg } from '@/i18n/translate'
 import { tn, useT } from '@/i18n/client'
 import { ToggleSwitch } from '@/components/ui/toggle-switch'
-import { ProfileCard } from '@/components/card/profile-card'
+import { CardStory } from '@/components/card/card-story'
 import { ShareButton } from '@/components/card/share-button'
-import { ChemistryList } from '@/components/card/chemistry-list'
 import { shareText } from '@/lib/card-share-text'
-import { TypeDetail } from '@/components/card/type-detail'
 import { ARCHETYPE_COPY, type CardChannel } from '@/lib/archetypes'
 import { AgentBreakdown, AgentDiagnose, DiagnosisDraft } from '@/components/card/agent-diagnose'
 import type { AiListItem } from '@/lib/data/profile-stack'
@@ -32,8 +30,9 @@ const TOGGLES: { key: ToggleKey; label: string; hint: string }[] = [
 ]
 
 /**
- * A162 (t439u): /me/card leads with the result and one 공유하기 button; agents, chemistry, the type write-up and the
- * card settings/stats sit below in compact, collapsible sections.
+ * t442u: /me/card reads top to bottom (the story card, everything expanded) and ends with one big 공유하기. The
+ * owner's tools (agent assessments, the public link and share stats) sit below the share button, out of the
+ * reading flow. The survey result lands here (?saved=1).
  */
 export function CardOwner({ initial, saved, aiList }: { initial: OwnerCard; saved: boolean; aiList: AiListItem[] }) {
   const t = useT()
@@ -51,42 +50,39 @@ export function CardOwner({ initial, saved, aiList }: { initial: OwnerCard; save
   }
 
   const a = card.archetype
-  // the preview is what visitors see: evidence only when it is shown publicly
+  // the story is what visitors see: evidence only when it is shown publicly
   const preview = a && !card.settings.showEvidence
     ? { ...card, archetype: { ...a, evidence: null, agents: a.agents.map((g) => ({ ...g, evidence: null })) } }
     : card
   const text = shareText(t, { mine: true, name: card.name ?? t('AI쓰발 멤버'), type: a ? t(ARCHETYPE_COPY[a.primary].name) : null })
   const nAgents = a?.agents.length ?? 0
 
+  const end = a ? (
+    <>
+      <p className="pstory-end-title"><T>내 결과를 친구에게 보여 주세요</T></p>
+      <p className="pstory-end-sub"><T>링크를 받은 사람은 이 카드를 끝까지 읽고 자기 유형도 검사해 볼 수 있어요.</T></p>
+      <ShareButton cardKey={card.key} text={text} linkOn={card.settings.isPublic} own onEnablePublic={() => patch({ isPublic: true }, 'isPublic')} />
+    </>
+  ) : (
+    <Link href="/card/test" className="btn btn-primary min-h-[52px] rounded-full w-full justify-center"><Sparkles className="w-4 h-4" /> <T>유형 테스트하기</T></Link>
+  )
+
   return (
     <div className="pcard-owner pres-page">
       {saved && a && <p className="pcard-saved"><Sparkles className="w-4 h-4" /> <T s="{type} 결과를 카드에 담았어요" vars={{ type: t(ARCHETYPE_COPY[a.primary].name) }} /></p>}
       {card.diagnosis && <DiagnosisDraft key={card.diagnosis.createdAt} draft={card.diagnosis} aiList={aiList} hasResult={Boolean(a)} onDone={setCard} />}
 
-      <ProfileCard
-        card={preview}
-        action={a ? (
-          <ShareButton cardKey={card.key} text={text} linkOn={card.settings.isPublic} own onEnablePublic={() => patch({ isPublic: true }, 'isPublic')} />
-        ) : (
-          <Link href="/card/test" className="btn btn-primary min-h-[48px] rounded-full w-full justify-center"><Sparkles className="w-4 h-4" /> <T>유형 테스트하기</T></Link>
-        )}
-      />
-      <div className="pcard-owner-links">
-        {a && <Link href="/card/test" className="text-link"><T>테스트 다시 하기</T></Link>}
-        <Link href="/members/me?edit=1#stack" className="text-link"><Pencil className="w-3.5 h-3.5" /> <T>쓰는 AI 편집</T></Link>
-      </div>
+      <CardStory card={preview} owner end={end} />
 
-      <div className="pres-sections">
-        {a && (
-          <details className="pres-sec" open>
-            <summary><T>잘 맞는 사람</T>{card.chemistry.length > 0 && <small>{card.chemistry.length}</small>}</summary>
-            <ChemistryList me={a.primary} people={card.chemistry} owner />
-          </details>
-        )}
-
+      {/* owner-only, below the share button and out of the reading flow */}
+      <div className="powner-tools">
+        <div className="pcard-owner-links">
+          {a && <Link href="/card/test" className="text-link"><T>테스트 다시 하기</T></Link>}
+          <Link href="/members/me?edit=1#stack" className="text-link"><Pencil className="w-3.5 h-3.5" /> <T>쓰는 AI 편집</T></Link>
+        </div>
         <details className="pres-sec" open={Boolean(card.request) || undefined}>
           <summary>
-            <T>에이전트 평가</T>
+            <T>에이전트 평가 받기 · 관리</T>
             <small>{nAgents > 0 ? <T s="{n}개 반영" vars={{ n: String(nAgents) }} /> : <T>설문만 반영</T>}</small>
           </summary>
           {a && nAgents > 0 && <AgentBreakdown archetype={a} onCard={setCard} />}
@@ -94,16 +90,8 @@ export function CardOwner({ initial, saved, aiList }: { initial: OwnerCard; save
             <AgentDiagnose key={card.request?.requestedAt ?? 'none'} signedIn compact agents={card.agents} request={card.request} hasAi={nAgents > 0} onCard={setCard} />
           )}
         </details>
-
-        {a && (
-          <details className="pres-sec">
-            <summary><T s="{type} 자세히" vars={{ type: t(ARCHETYPE_COPY[a.primary].name) }} /></summary>
-            <TypeDetail type={a.primary} secondary={a.secondary} />
-          </details>
-        )}
-
         <details className="pres-sec">
-          <summary><T>공개 설정 · 공유 반응</T><small>{card.settings.isPublic ? <T>공개 중</T> : <T>나만 보기</T>}</small></summary>
+          <summary><T>카드 설정 · 공유 반응</T><small>{card.settings.isPublic ? <T>공개 중</T> : <T>나만 보기</T>}</small></summary>
           <ul className="pcard-settings-list">
             {TOGGLES.filter((x) => x.key !== 'agentTest' || card.settings.agentTest).map((x) => (
               <li key={x.key}>
