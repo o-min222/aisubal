@@ -17,6 +17,9 @@ import type { ShellMember } from '@/components/shell/nav-items'
 import { SeenPing } from '@/components/shell/seen-ping'
 import { SessionKeepalive } from '@/components/shell/session-keepalive'
 import { PendingQuizClaim } from '@/components/card/pending-quiz-claim'
+import { TestPromo } from '@/components/card/test-promo'
+import { getCardPromoState } from '@/lib/data/cards'
+import { cookies } from 'next/headers'
 import { memberNeedsPledge } from '@/lib/pledge-gate'
 import { getT } from '@/i18n/server'
 
@@ -28,6 +31,15 @@ async function ProfileCardLoader({ member, me }: { member: Member; me: ShellMemb
 async function MyGroupsLoader({ memberId }: { memberId: string }) {
   const groups = await listMyGroups(memberId).catch(() => [])
   return <MyGroupsNav groups={groups.map((g) => ({ slug: g.slug, name: g.name, emoji: g.emoji, role: g.myRole }))} />
+}
+
+/** t444u: the AI 유형 검사 popup for members without a type (dev: cookie dev_promo=1 shows it for the mock member) */
+async function TestPromoLoader({ memberId }: { memberId: string }) {
+  const state = await getCardPromoState(memberId).catch(() => null)
+  if (!state) return null
+  const devForce = process.env.NODE_ENV !== 'production' && (await cookies()).get('dev_promo')?.value === '1'
+  if (state.hasResult && !devForce) return null
+  return <TestPromo audience="member" snoozedUntil={state.snoozedUntil} />
 }
 
 async function RailLoader({ member }: { member: Member }) {
@@ -64,6 +76,9 @@ export async function MemberShell({ member, children }: { member: Member; childr
       <SeenPing />
       <SessionKeepalive />
       <PendingQuizClaim />
+      <Suspense fallback={null}>
+        <TestPromoLoader memberId={member.id} />
+      </Suspense>
       <div className="app-grid">
         <aside className="app-left">
           <div className="app-sticky">

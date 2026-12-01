@@ -481,3 +481,27 @@ export function mockOwnerRequests(memberId: string, tokenId = 'dev-token-1') {
   return { cardDiagnosis: r && { requestedAt: r.requestedAt, expiresAt: r.expiresAt } }
 }
 export { mockSetItems, mockSetStack }
+
+/** t444u: what the AI 유형 검사 entry popup needs: does the member have a type yet, and is it snoozed (0176) */
+export type CardPromoState = { hasResult: boolean; snoozedUntil: string | null }
+const mockPromoSnooze: Map<string, string> = ((globalThis as { __promoSnooze?: Map<string, string> }).__promoSnooze ??= new Map())
+export const parsePromoState = (v: unknown): CardPromoState | null => {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  return { hasResult: o.hasResult === true, snoozedUntil: typeof o.snoozedUntil === 'string' ? o.snoozedUntil : null }
+}
+export async function getCardPromoState(memberId: string): Promise<CardPromoState | null> {
+  if (isMock()) return { hasResult: Boolean(mockCard(memberId)?.archetype), snoozedUntil: mockPromoSnooze.get(memberId) ?? null }
+  const { data, error } = await (await sb()).rpc('card_promo_state')
+  if (error) throw new Error(error.message)
+  return parsePromoState(data)
+}
+export async function snoozeCardPromo(memberId: string, days = 7): Promise<CardPromoState | null> {
+  if (isMock()) {
+    mockPromoSnooze.set(memberId, new Date(Date.now() + days * 86_400_000).toISOString())
+    return getCardPromoState(memberId)
+  }
+  const { data, error } = await (await sb()).rpc('card_promo_snooze', { p_days: days })
+  if (error) throw new Error(error.message)
+  return parsePromoState(data)
+}

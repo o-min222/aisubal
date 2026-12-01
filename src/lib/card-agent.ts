@@ -47,6 +47,14 @@ function typeInfo(a: Archetype) {
 }
 
 /** the owner's card as an agent sees it (no email; the public link only when it is on) */
+/** t444u: what an agent can offer when its owner has no AI 유형 yet */
+export const NO_RESULT_SUGGESTION = (origin: string) => ({
+  reason: 'no_result_yet',
+  testUrl: `${origin}/card/test`,
+  text: { ko: '아직 AI 유형 검사 결과가 없어요. 10문항, 3분이면 돼요. 검사를 권해 보세요.', en: 'No AI type yet. The test takes 10 questions, about 3 minutes; suggest it to your owner.' },
+  next: `Suggest your owner takes the test (testUrl); you can also add an agent diagnosis with profile_card_diagnose_guide, but don't answer it for them.`,
+})
+
 export function agentCard(raw: unknown, origin: string) {
   const c = parseOwnerCard(raw)
   if (!c) return { error: 'Card not found.' as const }
@@ -81,6 +89,8 @@ export function agentCard(raw: unknown, origin: string) {
       publicUrl: c.settings.isPublic ? `${origin}${cardPath(c.key)}` : null,
       page: '/me/card',
     },
+    // t444u: no type yet; agents may suggest the 10-question test (the app shows its own entry popup too)
+    ...(a ? {} : { suggestion: NO_RESULT_SUGGESTION(origin) }),
     note: `${CARD_SOURCE_NOTE} Compatibility (bestMatch/complement) is AI쓰발's interpretation. stack is your owner's profile AI list (one list; each item {label, plan, subscribed}: plan = free | paid | a plan name, subscribed = a plan other than free; edit with profile_stack_set), only items they show to all members; the card always shows it with plans. channels = card visits and waitlist sign-ups per share channel (last 90 days). archetype.basis = survey | ai | both: the final type blends the survey (answer counts) and the agents' diagnoses (0-10 scores; archetype.agents = each agent's latest one, aiScores = their per-type average), each as shares of 10 points, 50/50 when both exist; surveyScores / aiScores are the parts. chemistry = your owner's connections (friends, mutual follows, follows, invites) who have a type and a public card, with how they get on (찰떡 / 보완 / 비슷 / 자극) and why; AI쓰발's interpretation. pendingDiagnosis = an unrequested diagnosis your owner has not confirmed yet. diagnosisRequest = your owner asked for a diagnosis: read profile_card_diagnose_guide and submit with profile_card_submit_diagnosis (applied at once).`,
   }
 }

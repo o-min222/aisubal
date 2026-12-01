@@ -4,6 +4,7 @@ import { getLandingPeek } from '@/lib/data/landing-peek'
 import { INVITE_HOW, INVITE_STATUS_TEXT, type InvitePreview } from '@/lib/invite-share'
 import { LandingLayout } from './landing-layout'
 import { LandingQuickLogin, LoginScreen, type LoginInvite } from './login-panel'
+import { TestPromo } from '@/components/card/test-promo'
 
 /**
  * A65c: the ONE signed-out screen — / (and /login, protected pages, the PWA start_url, all redirected
@@ -33,9 +34,13 @@ export async function SignedOutLanding({ error, invite }: { error?: boolean; inv
   const login = <LoginScreen invite={loginInvite} />
   const quickLogin = <LandingQuickLogin invite={loginInvite} />
   return (
-    <Suspense fallback={<div className="auth-hero">{login}</div>}>
-      <SignedOutLandingBody error={Boolean(error)} login={login} quickLogin={quickLogin} note={note} invited={Boolean(invite)} />
-    </Suspense>
+    <>
+      <Suspense fallback={<div className="auth-hero">{login}</div>}>
+        <SignedOutLandingBody error={Boolean(error)} login={login} quickLogin={quickLogin} note={note} invited={Boolean(invite)} />
+      </Suspense>
+      {/* t444u: the plain landing only; an invite (/i/{code}) or a shared-link sign-in keeps its own first screen */}
+      {!invite && !error ? <TestPromo audience="guest" /> : null}
+    </>
   )
 }
 

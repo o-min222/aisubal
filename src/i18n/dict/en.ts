@@ -3539,6 +3539,11 @@ const en: Record<string, string> = {
   "다시 검사하기": "Check again",
   "아직 AI 유형 검사를 하지 않았어요": "No AI Type Check yet",
   "아직 유형을 공개한 친구가 없어요. 아래 공유하기로 내 카드를 보내 보세요.": "None of your friends share a type yet. Send them your card with Share below.",
+  // t444u: AI 유형 검사 entry popup
+  '나는 어떤 빌더일까?': 'What kind of builder am I?',
+  '10문항, 3분이면 내 AI 유형이 나와요. 에이전트 진단은 원할 때만 더하면 돼요.': '10 questions, about 3 minutes to your AI type. Add an agent diagnosis only if you want.',
+  '검사하기': 'Take the test',
+  '일주일간 보지 않기': "Don't show for a week",
 }
 
 
