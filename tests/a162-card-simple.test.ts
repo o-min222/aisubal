@@ -40,11 +40,19 @@ describe('A162 (t437u) chemistry', () => {
       expect(rank).toEqual([...rank].sort((x, y) => x - y))
     }
   })
-  it('UI: about six first, then 모두 보기; nobody → invite CTA for the owner, nothing on a public card', () => {
+  it('UI: about six first, then 모두 보기; nobody → one short line for the owner (no extra CTAs, t443u), nothing on a public card', () => {
     const ui = read('src/components/card/chemistry-list.tsx')
     expect(ui).toMatch(/const FIRST = 6/)
     expect(ui).toMatch(/if \(!owner\) return null/)
-    expect(ui).toMatch(/href="\/invites"/)
+    expect(ui).not.toMatch(/href="\/invites"|테스트 링크 보내기|친구 초대하기/)
+    expect(ui).toMatch(/아래 공유하기로/)
+  })
+  it('t443u: the story and the owner page have exactly one share CTA and use 검사 wording', () => {
+    const owner = read('src/app/(app)/me/card/card-owner.tsx')
+    expect((owner.match(/<ShareButton/g) ?? []).length).toBe(1)
+    expect(owner).toMatch(/다시 검사하기/)
+    expect(owner).not.toMatch(/테스트 다시 하기/)
+    for (const f of ['src/components/card/card-story.tsx', 'src/components/card/chemistry-list.tsx']) expect(read(f)).not.toMatch(/ShareButton|href="\/invites"/)
   })
   it('SQL: only connections with a type AND a public card, keyed by handle (no member ids)', () => {
     const sql = read('supabase/migrations/0175_card_agents_chemistry.sql')

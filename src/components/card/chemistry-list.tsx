@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { UserPlus } from 'lucide-react'
 import { T } from '@/i18n/t'
 import { useT } from '@/i18n/client'
 import { UserAvatar } from '@/components/user-avatar'
@@ -23,12 +22,9 @@ export function ChemistryList({ me, people, owner, name }: { me: Archetype; peop
   if (!rows.length) {
     if (!owner) return null
     return (
+      // t443u: no extra buttons here; the story already ends with 공유하기
       <div className="pchem-empty">
-        <p><T>아직 유형을 공개한 친구가 없어요. 친구가 테스트하고 카드 공개 링크를 켜면 여기에서 궁합을 볼 수 있어요.</T></p>
-        <div className="pchem-empty-actions">
-          <Link href="/card/test" className="btn btn-secondary btn-sm min-h-[40px] rounded-full"><T>테스트 링크 보내기</T></Link>
-          <Link href="/invites" className="btn btn-ghost btn-sm min-h-[40px] rounded-full"><UserPlus className="w-4 h-4" /> <T>친구 초대하기</T></Link>
-        </div>
+        <p><T>아직 유형을 공개한 친구가 없어요. 아래 공유하기로 내 카드를 보내 보세요.</T></p>
       </div>
     )
   }

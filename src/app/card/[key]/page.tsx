@@ -32,7 +32,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const name = card.name ?? t('AI쓰발 멤버')
   const type = card.archetype ? t(ARCHETYPE_COPY[card.archetype.primary].name) : null
   const title = type ? t('{name}님은 {type}', { name, type }) : t('{name}님의 AI 프로필 카드', { name })
-  const description = card.archetype ? `${t(ARCHETYPE_COPY[card.archetype.primary].identity)} · ${t('나도 테스트하기')}` : t('쓰는 AI와 제품 조직 유형을 담은 카드')
+  const description = card.archetype ? `${t(ARCHETYPE_COPY[card.archetype.primary].identity)} · ${t('나도 검사하기')}` : t('쓰는 AI와 제품 조직 유형을 담은 카드')
   const image = { url: `${cardPath(card.key)}/og?lang=${locale}`, width: 1200, height: 630, alt: title }
   return {
     title,

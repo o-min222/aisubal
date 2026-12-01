@@ -3535,6 +3535,10 @@ const en: Record<string, string> = {
   "나도 검사하기": "Check my type",
   "이 카드 공유하기": "Share this card",
   "{type}는 이런 사람이에요": "What a {type} is like",
+  "AI 유형 검사하기": "Take the AI Type Check",
+  "다시 검사하기": "Check again",
+  "아직 AI 유형 검사를 하지 않았어요": "No AI Type Check yet",
+  "아직 유형을 공개한 친구가 없어요. 아래 공유하기로 내 카드를 보내 보세요.": "None of your friends share a type yet. Send them your card with Share below.",
 }
 
 

@@ -86,7 +86,7 @@ export function CardStory({ card, owner, end }: { card: PublicCard; owner: boole
         </>
       ) : (
         <section className="pcard-type pcard-type-empty">
-          <p className="pcard-identity"><T>아직 유형 테스트를 하지 않았어요</T></p>
+          <p className="pcard-identity"><T>아직 AI 유형 검사를 하지 않았어요</T></p>
         </section>
       )}
 

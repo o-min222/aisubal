@@ -64,7 +64,7 @@ export function CardOwner({ initial, saved, aiList }: { initial: OwnerCard; save
       <ShareButton cardKey={card.key} text={text} linkOn={card.settings.isPublic} own onEnablePublic={() => patch({ isPublic: true }, 'isPublic')} />
     </>
   ) : (
-    <Link href="/card/test" className="btn btn-primary min-h-[52px] rounded-full w-full justify-center"><Sparkles className="w-4 h-4" /> <T>유형 테스트하기</T></Link>
+    <Link href="/card/test" className="btn btn-primary min-h-[52px] rounded-full w-full justify-center"><Sparkles className="w-4 h-4" /> <T>AI 유형 검사하기</T></Link>
   )
 
   return (
@@ -77,7 +77,7 @@ export function CardOwner({ initial, saved, aiList }: { initial: OwnerCard; save
       {/* owner-only, below the share button and out of the reading flow */}
       <div className="powner-tools">
         <div className="pcard-owner-links">
-          {a && <Link href="/card/test" className="text-link"><T>테스트 다시 하기</T></Link>}
+          {a && <Link href="/card/test" className="text-link"><T>다시 검사하기</T></Link>}
           <Link href="/members/me?edit=1#stack" className="text-link"><Pencil className="w-3.5 h-3.5" /> <T>쓰는 AI 편집</T></Link>
         </div>
         <details className="pres-sec" open={Boolean(card.request) || undefined}>
