@@ -47,7 +47,8 @@ self.addEventListener('fetch', (e) => {
   )
 })
 
-// Web push (D1): what the dispatcher sends is { title, body, url, tag, badge } (see lib/push-rules.ts).
+// Web push (D1): what the dispatcher sends is { title, body, url, tag, badge, image? } (see lib/push-rules.ts).
+// A154: body is a link-free preview; the url only opens on tap; image is an https link preview picture.
 self.addEventListener('push', (e) => {
   let d = {}
   try {
@@ -60,6 +61,7 @@ self.addEventListener('push', (e) => {
     self.registration.showNotification(d.title || 'AI쓰발', {
       body: d.body || '',
       icon: '/icons/icon-192.png',
+      ...(typeof d.image === 'string' && d.image.startsWith('https://') ? { image: d.image } : {}),
       tag: d.tag || undefined,
       renotify: Boolean(d.tag),
       data: { url },

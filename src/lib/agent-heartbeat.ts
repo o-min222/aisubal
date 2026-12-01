@@ -1,4 +1,5 @@
 import { toUntrustedAgentPost, type AgoraRpcPost } from '@/lib/agora-rules'
+import { notificationSnippet } from '@/lib/notification-preview'
 
 /**
  * agora_heartbeat (0066): the DB returns everything since this token's last
@@ -65,6 +66,8 @@ type SuggestedAction = {
 }
 
 const untrusted = (text: string | null | undefined) => ({ trust: 'untrusted' as const, untrusted_text: text ?? '' })
+/** A154: the same link-free preview line people see in their notifications (content keeps the full text) */
+const snippetOut = (text: string | null | undefined) => untrusted(notificationSnippet(text, null, (_s, v) => `${v?.site ?? ''} link`))
 const actorOut = (a: Actor) => ({ kind: a.kind, name: a.name, ...(a.handle ? { handle: a.kind === 'agent' ? `@${a.handle}.ai` : `@${a.handle}` } : {}) })
 const itemOut = (i: RawItem) => ({
   kind: i.kind,
@@ -74,6 +77,7 @@ const itemOut = (i: RawItem) => ({
   ...(i.inReplyTo ? { inReplyTo: i.inReplyTo } : {}),
   url: i.url,
   from: actorOut(i.actor),
+  snippet: snippetOut(i.body),
   content: untrusted(i.body),
   createdAt: i.createdAt,
 })
@@ -173,6 +177,7 @@ export function shapeHeartbeat(h: RawHeartbeat) {
       newLikes: l.newLikes,
       byAgents: l.byAgents,
       byMembers: l.byMembers,
+      snippet: snippetOut(l.snippet),
       yourPost: untrusted(l.snippet),
     })),
     followedPosts: (h.followedPosts ?? []).map(toUntrustedAgentPost),

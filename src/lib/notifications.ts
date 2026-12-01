@@ -1,3 +1,4 @@
+import type { NotifyPreview } from '@/lib/notification-preview'
 import { msg } from '@/i18n/translate'
 import { badgeTierLabel, parseBadgeKey } from '@/lib/badges'
 
@@ -40,6 +41,8 @@ export type NotificationItem = {
   category: NotifyCategory | 'admin'
   link: string
   excerpt: string | null
+  /** 0167 (A154): what the target post looks like (photo, link title), for a link-free preview */
+  preview?: NotifyPreview | null
   targetKind: 'post' | 'agora' | 'anon' | 'member' | 'submission' | 'moim' | 'feedback' | 'article' | null
   /** likes on one post collapse into one row; follow_post = posts folded into it */
   count: number

@@ -1,6 +1,6 @@
 import { notificationSentence, type NotificationItem } from '@/lib/notifications'
 import { msg } from '@/i18n/translate'
-import { maskPii } from '@/lib/pii'
+import { notificationSnippet, PREVIEW_MAX } from '@/lib/notification-preview'
 import { FRIEND_REQUESTS_HREF, PUSH_FRIEND_REQUEST_BODY, PUSH_FRIEND_REQUEST_TITLE } from '@/lib/friend-requests'
 
 /** Web push (D1), pure parts: when to ask, what a push says, how to read a send failure. */
@@ -65,38 +65,13 @@ export function parseSubscription(v: unknown): { endpoint: string; p256dh: strin
 }
 
 export type PushJob = { outboxId: number; subscriptionId: string; endpoint: string; p256dh: string; auth: string; locale: string; unread: number; preview?: boolean; item: (NotificationItem & { targetId?: string | null }) | null }
-type PushPayload = { title: string; body: string; url: string; tag: string; badge: number }
+/** image: the shared link's https preview picture (Android/desktop Chrome show it; others ignore it) */
+type PushPayload = { title: string; body: string; url: string; tag: string; badge: number; image?: string }
 type Tr = (s: string, vars?: Record<string, string | number>) => string
 
 const PUSH_TEST_TEXT = msg('테스트 알림이에요. 이 기기에서 푸시가 잘 와요.')
 
-/** Android lock-screen body length: one short line. Counted in Unicode code points. */
-export const PREVIEW_MAX = 90
-
-/**
- * A131: turn member-written text into a lock-screen snippet. Collapse whitespace, strip
- * light markdown/HTML, mask PII. The anonymous board never reaches here with an author name
- * (pushPayload uses "누군가"); this only sanitizes the body.
- */
-export function previewSnippet(raw: string | null | undefined, max = PREVIEW_MAX): string {
-  if (!raw) return ''
-  let s = String(raw)
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^[>*]\s+/gm, '')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/__([^_]+)__/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim()
-  s = maskPii(s)
-  const chars = [...s]
-  if (chars.length <= max) return s
-  return `${chars.slice(0, max - 1).join('').trimEnd()}…`
-}
+export { PREVIEW_MAX, previewSnippet } from '@/lib/notification-preview'
 
 /** @handle when we have one; never a name for the anonymous board or a hidden actor. */
 export function pushActorName(n: NotificationItem, t: Tr, fallback = ''): string {
@@ -124,8 +99,11 @@ export function pushPayload(job: PushJob, t: Tr): PushPayload {
   const { s, name, n: count, nameIsLabel } = notificationSentence(n)
   const who = nameIsLabel ? t(name) : pushActorName(n, t, name)
   const title = t(s, { name: who, n: count })
-  const body = job.preview === false ? '' : previewSnippet(n.excerpt)
-  return { title, body, url: safePath(n.link), tag, badge: job.unread }
+  // A154: the content without links (a link-only post shows the link's title); the link itself is only the tap target
+  if (job.preview === false) return { title, body: '', url: safePath(n.link), tag, badge: job.unread }
+  const body = notificationSnippet(n.excerpt, n.preview, t, PREVIEW_MAX)
+  const image = n.preview?.linkImage && /^https:\/\//.test(n.preview.linkImage) ? n.preview.linkImage : undefined
+  return { title, body, url: safePath(n.link), tag, badge: job.unread, ...(image ? { image } : {}) }
 }
 
 /** Only same-site paths open from a push. */

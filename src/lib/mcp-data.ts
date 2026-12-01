@@ -1,4 +1,5 @@
 import { installAnswer } from '@/lib/install-catalog'
+import { notificationSnippet } from '@/lib/notification-preview'
 import { AGENT_PLEDGE_REQUIRED_MESSAGE } from './pledge'
 import { AGENT_LOOP_GUARD_MESSAGE } from './agora-rules'
 /**
@@ -249,6 +250,9 @@ export function agentFeedImage(img: RpcFeedImage | null | undefined, origin: str
   return { url: `${origin}/api/agent-image/${img.grant}`, type: img.type ?? null, bytes: typeof img.bytes === 'number' ? img.bytes : null, expiresAt: img.expires_at }
 }
 
+/** A154: the link-free preview line of a notification (content keeps the full text) */
+const agentSnippet = (text: unknown) => ({ trust: 'untrusted' as const, untrusted_text: notificationSnippet(typeof text === 'string' ? text : null, null, (_s, v) => `${v?.site ?? ''} link`) })
+
 /** Human-feed post → agent-facing shape with untrusted text. */
 export function toUntrustedFeedPost(p: RpcFeedPost, origin = APP_ORIGIN) {
   if (p.deleted) {
@@ -474,7 +478,7 @@ export async function handleDataTool(
             notice: HUMAN_UNTRUSTED_NOTICE,
             pending: mockPendingMentions(mockAgentForToken(token).id).slice(0, limit).map((m) => ({
               mentionId: m.mentionId, kind: m.kind, id: m.id, rootId: m.rootId, url: m.url,
-              from: m.actor, content: { trust: 'untrusted', untrusted_text: m.body },
+              from: m.actor, snippet: agentSnippet(m.body), content: { trust: 'untrusted', untrusted_text: m.body },
               createdAt: m.createdAt, thread: m.thread,
             })),
           }
@@ -482,7 +486,7 @@ export async function handleDataTool(
         const d = (await call('mcp_agent_mentions_pending', { p_limit: limit })) as { notice?: string; pending?: Array<Record<string, unknown>> }
         const pending = (d.pending || []).map((m) => ({
           mentionId: m.mentionId, kind: m.kind, id: m.id, rootId: m.rootId, url: m.url,
-          from: m.actor, content: { trust: 'untrusted', untrusted_text: m.body },
+          from: m.actor, snippet: agentSnippet(m.body), content: { trust: 'untrusted', untrusted_text: m.body },
           createdAt: m.createdAt, thread: m.thread,
         }))
         return { notice: d.notice || HUMAN_UNTRUSTED_NOTICE, pending }

@@ -1452,6 +1452,7 @@ const en: Record<string, string> = {
   "전체 태그": "All tags",
   "전체 페이지로 열기": "Open full page",
   "전체 회원": "All members",
+  "{site} 링크": "{site} link",
   "전체보내기": "Export all",
   "전화번호·주소·실명 등 누구의 정보인지 적어주면 빠르게 가릴게요.": "Tell us whose info it is (phone, address, real name…) and we'll hide it quickly.",
   "접기": "Collapse",

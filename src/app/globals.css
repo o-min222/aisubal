@@ -2324,7 +2324,9 @@ button.rp-link { width: 100%; text-align: left; font: inherit; cursor: pointer; 
 .notif-kind.k-follow_post { background: #3b82f6; }
 .notif-text { display: block; font-size: 14.5px; line-height: 1.45; color: var(--n-333); word-break: keep-all; overflow-wrap: anywhere; }
 .notif-text b { font-weight: 700; color: var(--n-111); }
-.notif-excerpt { display: block; margin-top: 2px; font-size: 13.5px; color: var(--n-777); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 2px; font-size: 13.5px; line-height: 1.45; color: var(--n-777); overflow: hidden; overflow-wrap: anywhere; }
+/* A154: the post's photo or link picture, like the bell in Threads/Instagram */
+.notif-thumb { flex: none; width: 44px; height: 44px; border-radius: 8px; background: var(--n-f4f4f2) center / cover no-repeat; border: 1px solid var(--n-eee); align-self: center; }
 .notif-time { display: block; margin-top: 2px; font-size: 12px; color: var(--n-999); }
 .notif-dot { flex-shrink: 0; width: 8px; height: 8px; margin-top: 8px; border-radius: 999px; background: #3b82f6; }
 

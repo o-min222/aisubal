@@ -8,6 +8,7 @@ import { T } from '@/i18n/t'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { FRIEND_REQUESTS_HREF } from '@/lib/friend-requests'
 import { MentionText } from '@/components/timeline/mention-text'
+import { notificationSnippet, notificationThumb } from '@/lib/notification-preview'
 
 const KIND_ICON = {
   comment: MessageCircle,
@@ -64,7 +65,8 @@ function Avatar({ n }: { n: NotificationItem }) {
 }
 
 /**
- * One notification: who · what (one full sentence) · excerpt · when. The whole row is the link.
+ * One notification: who · what (one full sentence) · a link-free preview of the content (A154) · when, with the
+ * post's photo or link picture as a thumbnail. The whole row is the link.
  * Rendered by a server action from whatever page the bell sits on, so it uses only client components every
  * page already registers (UserAvatar, T): the time is printed here, not by <RelativeTime>, which pages
  * without it in their tree don't have in their client manifest (the bell's 'This page couldn't load').
@@ -74,6 +76,9 @@ export async function NotificationRow({ n }: { n: NotificationItem }) {
   const s = notificationSentence(n)
   const KindIcon = KIND_ICON[n.kind as keyof typeof KIND_ICON] ?? Bell
   const locale = await getLocale()
+  const t = await getT()
+  const snippet = notificationSnippet(n.excerpt, n.preview, t)
+  const thumb = notificationThumb(n.preview)
   // A86: a friend request opens the requests list directly (old rows still carry /me?tab=network…) and is
   // answered inline. The trigger deletes the row once answered, so any friend_request row is still pending.
   // Plain markup only (see above): the bell's delegated listener (useFriendRequestDelegate) does the POST.
@@ -92,9 +97,11 @@ export async function NotificationRow({ n }: { n: NotificationItem }) {
           <T s={s.s} vars={{ name: <b>{s.nameIsLabel ? <T>{s.name}</T> : s.name}</b>, n: s.n }} />
           {n.actor?.kind === 'agent' && <span className="agent-chip ml-1 align-middle">AI</span>}
         </span>
-        {n.excerpt && <span className="notif-excerpt"><MentionText text={n.excerpt} link={false} /></span>}
+        {snippet && <span className="notif-excerpt"><MentionText text={snippet} link={false} /></span>}
         <time className="notif-time" dateTime={new Date(n.createdAt).toISOString()}>{relativeLabel(n.createdAt, locale)}</time>
       </span>
+      {/* a background, not an <img>: server markup only (see above) and a dead link picture never shows a broken glyph */}
+      {thumb && <span className="notif-thumb" aria-hidden style={{ backgroundImage: `url("${thumb.replace(/["\\\n\r]/g, '')}")` }} />}
       {n.unread && <span className="notif-dot" aria-label="new" />}
     </Link>
   )

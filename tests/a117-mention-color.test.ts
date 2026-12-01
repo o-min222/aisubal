@@ -14,7 +14,7 @@ describe('A117 · mention accent color', () => {
     expect(read('src/components/timeline/mention-text.tsx')).toContain('className={`mention body-link')
     expect(read('src/components/timeline/mention-text.tsx')).toContain('link = true')
     expect(read('src/components/timeline/comment-previews.tsx')).toContain('link={false}')
-    expect(read('src/components/notifications/notification-row.tsx')).toContain('<MentionText text={n.excerpt} link={false} />')
+    expect(read('src/components/notifications/notification-row.tsx')).toContain('<MentionText text={snippet} link={false} />')
     expect(read('src/components/articles/article-markdown.tsx')).toContain('withMentions')
     expect(read('src/components/articles/article-comments.tsx')).toContain('<MentionText text={c.body ?? \'\'} />')
   })
