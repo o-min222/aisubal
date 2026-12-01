@@ -12,11 +12,11 @@ const SIZE = { width: 1200, height: 630 }
 async function avatarData(url: string | null): Promise<string | null> {
   if (!url || !/^https:\/\//.test(url)) return null
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(2500) })
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) })
     const type = res.headers.get('content-type') ?? ''
     if (!res.ok || !/^image\/(png|jpe?g|webp|gif)/.test(type)) return null
     const buf = Buffer.from(await res.arrayBuffer())
-    return buf.length < 1_500_000 ? `data:${type};base64,${buf.toString('base64')}` : null
+    return buf.length < 4_000_000 ? `data:${type};base64,${buf.toString('base64')}` : null
   } catch {
     return null
   }
@@ -92,7 +92,7 @@ export async function renderCardOg(key: string, locale: Locale): Promise<ImageRe
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 34, fontWeight: 800 }}>
               <div style={{ width: 22, height: 22, borderRadius: 99, background: accent }} />
               <div style={{ display: 'flex' }}>{typeName}</div>
-              <div style={{ display: 'flex', fontSize: 26, fontWeight: 500, color: '#888' }}>{copy.en}</div>
+              {typeName !== copy.en && <div style={{ display: 'flex', fontSize: 26, fontWeight: 500, color: '#888' }}>{copy.en}</div>}
               {second && <div style={{ display: 'flex', fontSize: 28, fontWeight: 800, color: '#666' }}>{second}</div>}
             </div>
           )}

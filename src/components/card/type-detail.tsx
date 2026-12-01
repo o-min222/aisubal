@@ -13,7 +13,7 @@ export function TypeDetail({ type, secondary = null }: { type: Archetype; second
   return (
     <div className="ptype" style={{ '--pcard-accent': c.color } as React.CSSProperties}>
       <section className="ptype-block">
-        <h2 className="ptype-title"><span className="pcard-dot" />{t(c.name)} <span className="ptype-en">{c.en}</span></h2>
+        <h2 className="ptype-title"><span className="pcard-dot" />{t(c.name)} {t(c.name) !== c.en && <span className="ptype-en">{c.en}</span>}</h2>
         <p className="ptype-identity">{t(c.identity)}</p>
         <p className="ptype-desc">{t(c.description)}</p>
         <ul className="ptype-strengths">{c.strengths.map((s) => <li key={s}>{t(s)}</li>)}</ul>
