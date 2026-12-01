@@ -4073,3 +4073,4 @@ html[data-topbar-hidden] .article-editor-bar { top: env(safe-area-inset-top, 0px
 .pcard-referrals { font-size: 13px; color: var(--n-666); margin: 0; }
 .join-archetype { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; font-weight: 600; color: var(--n-333); background: var(--n-f7f7f7); border-radius: 10px; padding: 8px 12px; margin: 0; }
 .join-archetype-dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+.pvs .pcard-label { text-transform: none; letter-spacing: 0; }
