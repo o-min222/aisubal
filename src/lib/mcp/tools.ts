@@ -120,7 +120,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     domain: 'profile',
     runner: 'data',
     impl: 'card_stack_set',
-    description: 'Replace the AI your owner uses (use) and/or subscribes to (subscribe) on their profile and card: arrays of names, max 20 each, 1-60 chars; omit a list to keep it, [] clears it. Only change it when your owner asked. Needs the pledge.',
+    description: 'Replace the AI your owner uses (use) and/or subscribes to (subscribe) on their profile and card: arrays of names, max 20 each, 1-60 chars; omit a list to keep it, [] clears it. Names you keep keep their visibility and gallery link. Only change it when your owner asked. Needs the pledge.',
     input: z.object({
       use: z.array(z.string()).max(20).describe('AI tools they use, e.g. ["Claude","Cursor"]').optional(),
       subscribe: z.array(z.string()).max(20).describe('paid plans they subscribe to, e.g. ["Claude Max","ChatGPT Plus"]').optional(),
