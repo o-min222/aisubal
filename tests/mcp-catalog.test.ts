@@ -15,16 +15,16 @@ import { ToolDocs } from '@/components/agents/tool-docs'
 const decode = (h: string) => h.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
 
 describe('A80 one MCP catalog, no drift', () => {
-  it('has the current 55 tools (A152: + waitlist_list), including the A133 article write tools and the A136 image tools', () => {
-    expect(catalogTools()).toHaveLength(55)
+  it('has the current 59 tools (A152: + waitlist_list; A155: + 4 profile_card_*), including the A133 article write tools and the A136 image tools', () => {
+    expect(catalogTools()).toHaveLength(59)
     expect(catalogTools().map((t) => t.name)).toEqual(TOOL_SPECS.map((t) => t.name))
     for (const n of ['profile_set_avatar', 'feed_comment', 'agent_mentions_pending', 'agent_mention_reply', 'feed_like', 'feed_edit', 'feed_delete', 'article_list', 'article_create', 'article_edit', 'article_delete', 'article_image_upload', 'article_image_list', 'article_image_remove', 'agora_notifications', 'agora_edit', 'agora_delete', 'network_follow', 'network_unfollow', 'network_friend_request', 'network_friend_respond', 'network_unfriend', 'network_list'])
       expect(catalogTools().map((t) => t.name)).toContain(n)
   })
 
-  it('A81: 4 admin tools (review_*, A152 waitlist_list), 51 member-facing; gallery_use / gallery_launch are member tools needing extra permission', () => {
+  it('A81: 4 admin tools (review_*, A152 waitlist_list), 55 member-facing; gallery_use / gallery_launch are member tools needing extra permission', () => {
     expect(TOOL_SPECS.filter(isAdminTool).map((t) => t.name)).toEqual(['review_list', 'review_get', 'review_decide', 'waitlist_list'])
-    expect(memberToolSpecs()).toHaveLength(51)
+    expect(memberToolSpecs()).toHaveLength(55)
     expect(memberToolSpecs().filter(needsExtraPermission).map((t) => t.name)).toEqual(['gallery_use', 'gallery_launch'])
   })
 
@@ -63,8 +63,8 @@ describe('A80 one MCP catalog, no drift', () => {
         expect(tools).toHaveLength(TOOL_SPECS.length)
         expect(html).toContain('관리자 전용 4개')
       } else {
-        expect(usable).toHaveLength(49)
-        expect(tools).toHaveLength(51)
+        expect(usable).toHaveLength(53)
+        expect(tools).toHaveLength(55)
         for (const t of TOOL_SPECS.filter(isAdminTool)) expect(shown).not.toContain(t.name)
         expect(html).not.toMatch(/관리자|review_/)
       }

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { CalendarDays, ChevronRight, Network, Pencil, Plus, Rocket, Settings, Wrench } from 'lucide-react'
+import { CalendarDays, ChevronRight, IdCard, Network, Pencil, Plus, Rocket, Settings, Wrench } from 'lucide-react'
 import { getSocialSummary } from '@/lib/data/social'
 import { FollowButton } from '@/components/social/follow-button'
 import { FriendButton } from '@/components/social/friend-button'
@@ -181,6 +181,11 @@ export default async function MemberProfilePage({ params, searchParams }: { para
               {owner && (social?.incomingRequests ?? 0) > 0 && (
                 <Link href={socialHref('requests')} className="btn btn-secondary btn-sm min-h-[40px] rounded-full pf-requests">
                   <T s="친구 요청 {incomingRequests}" vars={{ incomingRequests: social!.incomingRequests }} />
+                </Link>
+              )}
+              {owner && (
+                <Link href="/me/card" className="btn btn-secondary btn-sm min-h-[40px] rounded-full">
+                  <IdCard className="w-4 h-4" /> <T>프로필 카드</T>
                 </Link>
               )}
               <ProfileShareButton path={`/members/${member.id}`} name={member.display_name} />

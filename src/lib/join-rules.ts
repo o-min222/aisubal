@@ -26,6 +26,11 @@ export function joinAnswerError(q: JoinQuestion, raw: string | null | undefined)
   return null
 }
 
+/** A155: the card that sent them (?ref=handle or member id); anything else is dropped */
+export function joinRef(raw: string | null | undefined): string | null {
+  return raw && /^(?:[a-z0-9_]{3,20}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(raw) ? raw : null
+}
+
 /** where the visitor came from (?from=teaser); anything else is dropped */
 export function joinSource(raw: string | null | undefined): string | null {
   return raw && /^[a-z0-9_-]{1,32}$/.test(raw) ? raw : null

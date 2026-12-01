@@ -13,7 +13,7 @@ const QUESTIONS: { id: JoinQuestion; label: string; hint: string; placeholder: s
 ]
 
 /** A57: the sign-up form and the live '현재 대기자 N명' line (refreshed every 30s). */
-export function JoinForm({ initialWaiting, source }: { initialWaiting: number | null; source: string | null }) {
+export function JoinForm({ initialWaiting, source, referral = null }: { initialWaiting: number | null; source: string | null; referral?: { ref: string | null; archetype: string | null } | null }) {
   const [email, setEmail] = useState('')
   const [answers, setAnswers] = useState<Record<JoinQuestion, string>>({ expectation: '', aiExperience: '' })
   const [badField, setBadField] = useState<JoinQuestion | 'email' | null>(null)
@@ -53,7 +53,7 @@ export function JoinForm({ initialWaiting, source }: { initialWaiting: number | 
     setError(null)
     setBadField(null)
     try {
-      const res = await fetch('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, expectation: answers.expectation.trim(), aiExperience: answers.aiExperience.trim(), source, website }) })
+      const res = await fetch('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, expectation: answers.expectation.trim(), aiExperience: answers.aiExperience.trim(), source, website, ref: referral?.ref ?? null, archetype: referral?.archetype ?? null }) })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) {
         if (d.field === 'expectation' || d.field === 'aiExperience') setBadField(d.field)

@@ -120,3 +120,18 @@ export async function saveProfileStack(memberId: string, input: StackSaveInput):
   if (error) throw new Error(error.message)
 }
 
+
+/** A155 mock: the labels a public card may show (group and item shown to all members), same rule as SQL card__stack */
+export function mockCardStack(memberId: string): { ai: string[]; subs: string[] } {
+  const s = mockStore().get(memberId) ?? MOCK_DEFAULTS[memberId]
+  if (!s) return { ai: [], subs: [] }
+  const pick = (k: 'ai' | 'subs') => (s.save.vis[k] === 'members' ? s.save[k].filter((i) => !i.visibility || i.visibility === 'members').map((i) => i.label) : [])
+  return { ai: pick('ai'), subs: pick('subs') }
+}
+
+/** A155 mock: mcp_stack_set (null = unchanged) */
+export function mockSetStack(memberId: string, use: string[] | null, subscribe: string[] | null): void {
+  const cur = mockStore().get(memberId) ?? MOCK_DEFAULTS[memberId] ?? { save: { ai: [], subs: [], skills: [], vis: { ai: 'members', subs: 'members', skills: 'members' } } }
+  const items = (l: string[]) => l.map((label) => ({ label, entryId: null }))
+  mockStore().set(memberId, { save: { ...cur.save, ai: use ? items(use) : cur.save.ai, subs: subscribe ? items(subscribe) : cur.save.subs } })
+}

@@ -97,6 +97,8 @@ export function WaitlistAdmin({ initial, waiting }: { initial: WaitlistEntry[]; 
                 <p className="wl-meta">
                   {new Date(r.created_at).toLocaleDateString(LOCALE_META[locale].intl, { timeZone: 'Asia/Seoul' })}
                   {r.source ? ` · ${r.source}` : ''}
+                  {r.referrer ? ` · ${tx('{name}님의 카드에서', { name: r.referrer.name || (r.referrer.handle ? `@${r.referrer.handle}` : tx('멤버')) })}` : ''}
+                  {r.archetype ? ` · ${r.archetype}` : ''}
                   {r.locale ? ` · ${r.locale}` : ''}
                   {r.code && r.used ? ` · ${tx('가입함')}` : ''}
                 </p>

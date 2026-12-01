@@ -8,7 +8,7 @@ import { msg as M } from '@/i18n/translate'
 const HANDLE_RE = /^[a-z0-9_]{3,20}$/
 const RESERVED_HANDLES = new Set([
   'admin', 'root', 'system', 'aisubal', 'support', 'help', 'null', 'undefined', 'me', 'settings', 'moim', 'groups',
-  'network', 'agora', 'anon', 'feed', 'tools', 'api', 'mod', 'staff', 'official',
+  'network', 'agora', 'anon', 'feed', 'tools', 'api', 'mod', 'staff', 'official', 'test', 'card',
 ])
 
 export function normalizeHandle(raw: string): string {

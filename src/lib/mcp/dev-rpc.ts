@@ -9,6 +9,8 @@ import { getFeedThread, listFeedPage } from '@/lib/data/feed'
 import { mockAgentForToken } from '@/lib/data/tokens'
 import { mockAgentImageGrant } from '@/lib/data/agent-images'
 import { mockWaitlistForAgents } from '@/lib/data/public-waitlist'
+import { mockAgentSaveResult, mockCardFor, mockSetStack } from '@/lib/data/cards'
+import { isArchetype } from '@/lib/archetypes'
 import type { TimelinePost } from '@/components/timeline/types'
 import type { Rpc } from './dispatch'
 
@@ -65,6 +67,21 @@ export const devRpc: Rpc = async (fn, args) => {
       const t = typeof args.p_post_id === 'string' ? await getFeedThread(args.p_post_id, DEV_VIEWER) : null
       if (!t) return { data: null, error: { message: 'api_not_found' } }
       return ok({ post: feedRow(t.root, token), assets: [], replies: t.replies.map((r) => feedRow(r, token)) })
+    }
+    case 'mcp_card_get':
+      return ok(mockCardFor(DEV_VIEWER))
+    case 'mcp_stack_set': {
+      const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : null)
+      mockSetStack(DEV_VIEWER, list(args.p_use), list(args.p_subscribe))
+      return ok(mockCardFor(DEV_VIEWER))
+    }
+    case 'mcp_card_result_save': {
+      const answers = Array.isArray(args.p_answers) ? args.p_answers.filter(isArchetype) : []
+      try {
+        return ok(mockAgentSaveResult(DEV_VIEWER, answers))
+      } catch (e) {
+        return { data: null, error: { message: e instanceof Error ? e.message : 'card_invalid_answers' } }
+      }
     }
     case 'mcp_waitlist_list': {
       const lim = Math.min(Math.max(Number(args.p_limit) || 20, 1), 50)

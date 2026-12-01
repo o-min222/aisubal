@@ -17,6 +17,10 @@ export type WaitlistEntry = {
   used: boolean
   created_at: string
   invited_at: string | null
+  /** A155 (0168): the test result they brought from a shared profile card */
+  archetype?: string | null
+  /** A155: the member whose card they came from */
+  referrer?: { id: string; name: string | null; handle: string | null } | null
 }
 
 type Mock = { rows: WaitlistEntry[] }
@@ -45,22 +49,24 @@ export function mockWaitlistForAgents(status: string, limit: number, offset: num
     items: rows.slice(offset, offset + limit).map((r) => ({
       id: r.id, email: r.email, status: r.status, expectation: r.expectation, aiExperience: r.ai_experience, reason: r.reason,
       source: r.source, locale: r.locale, invited: r.code !== null, joined: r.used, createdAt: r.created_at, invitedAt: r.invited_at,
+      archetype: r.archetype ?? null, referrer: r.referrer ?? null,
     })),
   }
 }
 
-export async function joinWaitlist(input: { email: string; expectation: string; aiExperience: string; reason?: string | null; source?: string | null; locale?: string | null; client?: string | null }): Promise<{ waiting: number }> {
+export async function joinWaitlist(input: { email: string; expectation: string; aiExperience: string; reason?: string | null; source?: string | null; locale?: string | null; client?: string | null; ref?: string | null; archetype?: string | null }): Promise<{ waiting: number }> {
   if (isMock()) {
     const st = mock()
     const email = input.email.trim().toLowerCase()
     if (!st.rows.some((r) => r.email === email)) {
-      st.rows.unshift({ id: `w${Date.now()}`, email, reason: input.reason?.trim() || null, expectation: input.expectation.trim(), ai_experience: input.aiExperience.trim(), source: input.source ?? null, locale: input.locale ?? null, status: 'waiting', code: null, used: false, created_at: new Date().toISOString(), invited_at: null })
+      st.rows.unshift({ id: `w${Date.now()}`, email, reason: input.reason?.trim() || null, expectation: input.expectation.trim(), ai_experience: input.aiExperience.trim(), source: input.source ?? null, locale: input.locale ?? null, status: 'waiting', code: null, used: false, created_at: new Date().toISOString(), invited_at: null, archetype: input.archetype ?? null, referrer: input.ref ? { id: input.ref, name: input.ref === 'dev' ? '개발자' : null, handle: input.ref } : null })
     }
     return { waiting: await waitlistCount() }
   }
   const supabase = await sb()
   const { data, error } = await supabase.rpc('waitlist_join', {
     p_email: input.email, p_expectation: input.expectation, p_ai_experience: input.aiExperience, p_reason: input.reason ?? null, p_source: input.source ?? null, p_locale: input.locale ?? null, p_client: input.client ?? null,
+    p_ref: input.ref ?? null, p_archetype: input.archetype ?? null,
   })
   if (error) throw new JoinError(error.message)
   return { waiting: Number((data as { waiting?: number } | null)?.waiting ?? 0) }

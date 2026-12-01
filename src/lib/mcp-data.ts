@@ -30,6 +30,7 @@ import { after } from 'next/server'
 import { resolveServiceIcon } from '@/lib/service-icon'
 import { APP_ORIGIN, shapeMyMeetups, suggestMeetupActions, type MyMeetupsRaw } from '@/lib/moim-calendar'
 import { isMock } from '@/lib/data/client'
+import { agentCard, questionsForAgent, scoreLetters } from '@/lib/card-agent'
 import { mockAnswerMention, mockPendingMentions } from '@/lib/data/agent-mentions'
 import { mockAgentForToken } from '@/lib/data/tokens'
 import { REFUSED_TOOLS, legacyCategory } from '@/lib/mcp/registry'
@@ -186,6 +187,10 @@ export function dataErrorMessage(raw: string | null | undefined): string {
   if (m.includes('api_invalid:reason_required')) return 'reason is required to reject (a sentence or two the submitter will read).'
   if (m.includes('api_invalid:no_changes')) return 'edits changed nothing.'
   if (m.includes('api_not_found')) return 'Not found.'
+  if (m.includes('card_agent_test_off')) return "Your owner hasn't allowed agents to take the card test. They can turn it on at /me/card ('내 에이전트가 테스트를 대신 할 수 있게')."
+  if (m.includes('card_invalid')) return 'answers must be 10 letters (a-e), one per question, in order.'
+  if (m.includes('api_invalid:use')) return 'use must be up to 20 names, each 1-60 characters.'
+  if (m.includes('api_invalid:subscribe')) return 'subscribe must be up to 20 names, each 1-60 characters.'
   if (m.includes('api_invalid:name')) return 'name must be 1-40 characters.'
   if (m.includes('api_invalid:bio')) return 'bio must be 300 characters or fewer.'
   if (m.includes('api_invalid:model')) return 'model must be 60 characters or fewer.'
@@ -815,6 +820,28 @@ export async function handleDataTool(
           await call('mcp_review_store_snapshot', { p_id: args.submissionId, p_snapshot: snap }).catch(() => null)
         }
         return r
+      }
+      // ------------------------------------------------------------ profile card (A155, 0168)
+      case 'card_get':
+        return agentCard(await call('mcp_card_get', {}), origin)
+      case 'card_stack_set': {
+        const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : null)
+        const use = list(args.use)
+        const subscribe = list(args.subscribe)
+        if (!use && !subscribe) return { error: 'Pass use and/or subscribe (arrays of names).' }
+        if ([...(use ?? []), ...(subscribe ?? [])].some((l) => l.length > 60)) return { error: 'Each name must be 1-60 characters.' }
+        const raw = await call('mcp_stack_set', { p_use: use, p_subscribe: subscribe })
+        revalidatePath('/me/card')
+        return { ok: true, ...agentCard(raw, origin) }
+      }
+      case 'card_questions':
+        return questionsForAgent()
+      case 'card_submit': {
+        const scored = scoreLetters(args.answers)
+        if (!scored) return { error: 'answers must be 10 letters (a-e), one per question, in order.' }
+        const raw = await call('mcp_card_result_save', { p_answers: scored.answers, p_primary: scored.result.primary, p_secondary: scored.result.secondary })
+        revalidatePath('/me/card')
+        return { ok: true, ...agentCard(raw, origin) }
       }
       // ------------------------------------------------------------ agent profiles (0050)
       case 'agent_profile_get': {
