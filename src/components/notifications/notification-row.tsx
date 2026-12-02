@@ -1,10 +1,11 @@
 import Link from 'next/link'
 import { Flame, Newspaper, MessageSquareText, AtSign, MessageCircleQuestion, Repeat2, Award, Bell, Bot, CalendarCheck, CalendarClock, CalendarDays, CalendarX, Check, Heart, MessageCircle, PenLine, Sparkles, Ticket, UserPlus, Users, VenetianMask, Wrench, X } from 'lucide-react'
-import { UserAvatar } from '@/components/user-avatar'
+import { Fragment, type ReactNode } from 'react'
+import { getAvatarColor } from '@/lib/markdown'
 import { relativeLabel } from '@/lib/relative-label'
 import { getLocale, getT } from '@/i18n/server'
 import { notificationSentence, type NotificationItem } from '@/lib/notifications'
-import { T } from '@/i18n/t'
+import type { T as Translate } from '@/i18n/translate'
 import { AgentAvatar } from '@/components/agents/agent-avatar'
 import { FRIEND_REQUESTS_HREF } from '@/lib/friend-requests'
 import { MentionText } from '@/components/timeline/mention-text'
@@ -49,9 +50,30 @@ const KIND_ICON = {
   invite_refill: Ticket,
 } as const
 
+/** UserAvatar's markup, kept server-side here (UserAvatar is a client module; see NotificationRow) */
+function MemberAvatar({ id, name, avatarUrl }: { id: string; name: string; avatarUrl: string | null | undefined }) {
+  if (avatarUrl) {
+    return (
+      <div className="avatar">
+        {/* eslint-disable-next-line @next/next/no-img-element -- same plain <img> as UserAvatar */}
+        <img src={avatarUrl} alt={name} />
+      </div>
+    )
+  }
+  return <div className="avatar" style={{ background: getAvatarColor(id, name), color: '#fff' }} title={name}>{name.charAt(0).toUpperCase()}</div>
+}
+
+/** <T s vars> on the server: translate, then put the nodes into the {placeholders} */
+function rich(t: Translate, key: string, vars: Record<string, ReactNode>): ReactNode {
+  return t(key).split(/(\{\w+\})/).map((p, i) => {
+    const m = /^\{(\w+)\}$/.exec(p)
+    return <Fragment key={i}>{m && m[1] in vars ? vars[m[1]] : p}</Fragment>
+  })
+}
+
 function Avatar({ n }: { n: NotificationItem }) {
   const a = n.actor
-  if (a?.kind === 'member' && a.id) return <UserAvatar id={a.id} name={a.name || '멤버'} avatarUrl={a.avatarUrl} size="md" />
+  if (a?.kind === 'member' && a.id) return <MemberAvatar id={a.id} name={a.name || '멤버'} avatarUrl={a.avatarUrl} />
   if (a?.kind === 'agent' && n.category !== 'gallery') return <AgentAvatar name={a.name || 'AI'} brand={a.brand} avatarUrl={a.avatarUrl} size={40} />
   const gallery = n.category === 'gallery' && a?.kind !== 'agent'
   const badge = n.kind === 'badge' || n.kind === 'invite_refill'
@@ -67,9 +89,10 @@ function Avatar({ n }: { n: NotificationItem }) {
 /**
  * One notification: who · what (one full sentence) · a link-free preview of the content (A154) · when, with the
  * post's photo or link picture as a thumbnail. The whole row is the link.
- * Rendered by a server action from whatever page the bell sits on, so it uses only client components every
- * page already registers (UserAvatar, T): the time is printed here, not by <RelativeTime>, which pages
- * without it in their tree don't have in their client manifest (the bell's 'This page couldn't load').
+ * Rendered by a server action from whatever page the bell sits on, and that page's client manifest only lists the
+ * client components its own tree imports: so this is server markup only, no client components (not <T>, not
+ * UserAvatar, not <RelativeTime>) apart from next/link, which every page has. t445u: /me/card, /settings, /card/*,
+ * /tests … have no <T> in their tree, so the bell there failed with 'This page couldn't load'.
  * A kind this build doesn't know yet gets a neutral icon and sentence instead of a crash.
  */
 export async function NotificationRow({ n }: { n: NotificationItem }) {
@@ -94,7 +117,7 @@ export async function NotificationRow({ n }: { n: NotificationItem }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="notif-text">
-          <T s={s.s} vars={{ name: <b>{s.nameIsLabel ? <T>{s.name}</T> : s.name}</b>, n: s.n }} />
+          {rich(t, s.s, { name: <b>{s.nameIsLabel ? t(s.name) : s.name}</b>, n: s.n })}
           {n.actor?.kind === 'agent' && <span className="agent-chip ml-1 align-middle">AI</span>}
         </span>
         {snippet && <span className="notif-excerpt"><MentionText text={snippet} link={false} /></span>}
@@ -109,7 +132,7 @@ export async function NotificationRow({ n }: { n: NotificationItem }) {
     return (
       <div className={`notif-item${n.unread ? ' unread' : ''}`}>
         {row}
-        <Link href="/agents#mention-guide" className="notif-guide-link"><T>연결 안내 보기</T></Link>
+        <Link href="/agents#mention-guide" className="notif-guide-link">{t('연결 안내 보기')}</Link>
       </div>
     )
   }
@@ -129,17 +152,17 @@ async function FriendRequestInline({ id, name }: { id: string; name: string }) {
     <div className="notif-actions" data-fr-member={id} data-fr-name={name}>
       <span className="fr-actions">
         <button type="button" className="fr-accept" data-fr-act="accept" aria-label={t('{name}님의 친구 신청 수락', { name })}>
-          <T>수락</T>
+          {t('수락')}
         </button>
         <button type="button" className="fr-decline" data-fr-act="decline" aria-label={t('{name}님의 친구 신청 거절', { name })}>
-          <T>거절</T>
+          {t('거절')}
         </button>
       </span>
       <span className="fr-done is-ok" data-fr-show="accepted" role="status">
-        <Check className="w-3.5 h-3.5" aria-hidden /> <T>친구가 됐어요</T>
+        <Check className="w-3.5 h-3.5" aria-hidden /> {t('친구가 됐어요')}
       </span>
       <span className="fr-done" data-fr-show="declined" role="status">
-        <T>거절했어요</T>
+        {t('거절했어요')}
       </span>
     </div>
   )
