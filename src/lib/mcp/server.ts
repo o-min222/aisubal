@@ -30,6 +30,15 @@ export const SERVER_CAPABILITIES = {
   extensions: { [SKILLS_EXTENSION_ID]: { ...SKILLS_CAPABILITY } },
 }
 
+/**
+ * t451u: every tool lists an outputSchema ({type: object}), and MCP requires a result to carry structuredContent then;
+ * the official SDK client rejects a call result without it (-32600). Text-only results get { text }.
+ */
+export function withStructuredContent<R extends { content: { type: string; text?: string }[]; structuredContent?: Record<string, unknown> }>(r: R): R & { structuredContent: Record<string, unknown> } {
+  if (r.structuredContent && typeof r.structuredContent === 'object') return r as R & { structuredContent: Record<string, unknown> }
+  return { ...r, structuredContent: { text: r.content.map((c) => c.text ?? '').join('\n') } }
+}
+
 // MCP Skills extension methods (not in the SDK's v1 schemas): skills/list, skills/get, resources/directory/read
 const ListSkillsRequestSchema = z.object({ method: z.literal('skills/list'), params: z.object({ cursor: z.string().optional() }).passthrough().optional() })
 const GetSkillRequestSchema = z.object({ method: z.literal('skills/get'), params: z.object({ uri: z.string() }).passthrough() })
@@ -59,7 +68,7 @@ export async function buildServer(ctx: McpContext, opts: { initialize: boolean; 
     withUsage(ctx, req.params.name, async () => {
       const outcome = await callTool(ctx, req.params.name, (req.params.arguments ?? {}) as Record<string, unknown>)
       opts.onToolCall?.(outcome)
-      return { result: outcome.result, status: outcome.invalid && outcome.status === 'ok' ? 'invalid' : outcome.status }
+      return { result: withStructuredContent(outcome.result), status: outcome.invalid && outcome.status === 'ok' ? 'invalid' : outcome.status }
     })
   )
 

@@ -2,8 +2,9 @@
 // A149: a signed-out request for a path outside this list gets a 404 instead of the sign-in redirect.
 const PATTERNS: RegExp[] = [
   /^\/$/,
-  /^\/\.well-known\/oauth-authorization-server\/?$/,
+  /^\/\.well-known\/oauth-authorization-server(?:\/.*)?\/?$/,
   /^\/\.well-known\/oauth-protected-resource(?:\/.*)?\/?$/,
+  /^\/\.well-known\/openid-configuration\/?$/,
   /^\/admin\/?$/,
   /^\/admin\/anon\/?$/,
   /^\/admin\/feedback\/?$/,

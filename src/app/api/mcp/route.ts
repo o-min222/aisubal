@@ -10,6 +10,7 @@ import { originFrom, wwwAuthenticate } from '@/lib/oauth/core'
 import { tokenUsable } from '@/lib/data/oauth'
 import { mcpOriginAllowed } from '@/lib/mcp/http-origin'
 import { bearerFrom } from '@/lib/mcp/bearer'
+import { mcpLogLine, rpcMethods } from '@/lib/mcp/log-line'
 import type { Rpc } from '@/lib/mcp/modern'
 
 /**
@@ -39,14 +40,23 @@ function compatRequest(request: NextRequest, modern = false): Request {
   return new Request(request.url, { method: 'POST', headers })
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  console.info(mcpLogLine('GET', request.headers, '', 405))
   return new NextResponse('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } })
 }
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
+  console.info(mcpLogLine('DELETE', request.headers, '', 405))
   return new NextResponse('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } })
 }
 
 export async function POST(request: NextRequest) {
+  const peek = await request.clone().json().then(rpcMethods, () => 'unparsable')
+  const res = await handlePost(request)
+  console.info(mcpLogLine('POST', request.headers, peek, res.status))
+  return res
+}
+
+async function handlePost(request: NextRequest): Promise<Response> {
   try {
     if (!mcpOriginAllowed(request.headers.get('origin'), request.headers.get('host'), process.env.NEXT_PUBLIC_APP_URL)) {
       return rpcError(null, -32003, 'Forbidden origin', 403)

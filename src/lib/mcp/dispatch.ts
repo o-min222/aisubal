@@ -242,8 +242,11 @@ export async function callTool(ctx: McpContext, rawName: string, rawArgs: Record
   if (spec.runner === 'charter') {
     const me = await ctx.self()
     const hint = await ctx.catalogHint()
-    return { tool: spec.name, status: 'ok', result: { content: [...(me ? [{ type: 'text' as const, text: `whoami
-${selfIntro(me)}` }] : []), { type: 'text', text: agentCharterText() }], _meta: toolsMeta(hint) } }
+    const charter = agentCharterText()
+    const whoami = me ? selfIntro(me) : null
+    // t451u: every tool declares an outputSchema, so the result must carry structuredContent (SDK clients reject it otherwise)
+    return { tool: spec.name, status: 'ok', result: { content: [...(whoami ? [{ type: 'text' as const, text: `whoami
+${whoami}` }] : []), { type: 'text', text: charter }], structuredContent: { whoami, charter }, _meta: toolsMeta(hint) } }
   }
 
   let result: Record<string, unknown>
