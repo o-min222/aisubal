@@ -3946,27 +3946,6 @@ html[data-topbar-hidden] .article-editor-bar { top: env(safe-area-inset-top, 0px
 .article-picker-confirm .btn { white-space: nowrap; justify-content: center; min-height: 28px; height: 28px; padding: 0 6px; font-size: 12px; }
 
 
-/* t447u: launch splash — the installed app's OS splash (manifest background_color + app icon), quote under the icon.
-   The icon sits at the exact centre like the OS splash, so the hand-over from the OS screen doesn't jump. */
-.launch-splash { display: none; }
-html[data-splash] .launch-splash {
-  display: block; position: fixed; inset: 0; z-index: 2147483000; background: #f4f4f2;
-  opacity: 1; transition: opacity 280ms cubic-bezier(.2, .8, .2, 1);
-}
-html.dark[data-splash] .launch-splash { background: #0f0f0f; }
-html[data-splash="out"] .launch-splash { opacity: 0; pointer-events: none; }
-html[data-splash] body { overflow: hidden; }
-.launch-splash .ls-mark { position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 24px; }
-.launch-splash .ls-quote { position: absolute; left: 0; right: 0; top: calc(50% + 84px); margin: 0 auto; padding: 0 32px; max-width: 26rem; text-align: center; }
-.launch-splash .ls-label { font-size: 11px; letter-spacing: 0.04em; color: #9a9a9a; margin-bottom: 8px; }
-.launch-splash .ls-text { margin: 0; font-size: 14px; line-height: 1.65; color: #666; text-wrap: balance; word-break: keep-all; }
-.launch-splash .ls-by { margin-top: 6px; font-size: 12px; color: #8a8a8a; }
-html.dark .launch-splash .ls-mark { box-shadow: 0 0 0 1px #2c2c2c; }
-html.dark .launch-splash .ls-label { color: #727272; }
-html.dark .launch-splash .ls-text { color: #9e9e9e; }
-html.dark .launch-splash .ls-by { color: #848484; }
-/* prefers-reduced-motion: the A141 catch-all below drops the fade; the timing stays */
-
 /* ============================================================================
  * A141: motion. Small, purposeful, and flat: 120-280ms, ease-out, transform + opacity only, no bounce beyond a 1.2x
  * press/pop, nothing that delays content. Everything is off under prefers-reduced-motion (catch-all at the end).

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { DAILY_QUOTES, dailyQuote, kstDayNumber } from '@/lib/daily-quote'
-import { SPLASH_KEY, SPLASH_MAX_MS, SPLASH_MIN_MS, SPLASH_SKIP_RE, splashBootScript } from '@/lib/launch-splash'
+import { SPLASH_ICON_SIZE, SPLASH_KEY, SPLASH_MAX_MS, SPLASH_MIN_MS, SPLASH_OS, SPLASH_SKIP_RE, splashBootScript, splashCss, squirclePath } from '@/lib/launch-splash'
+import { SPLASH_ICON_URI } from '@/lib/launch-splash-icon'
+import manifest from '@/app/manifest'
 
 describe('t447u 오늘의 한마디', () => {
   it('has a real list: 30+ entries, each with original, translation, author in both languages, and a source comment', () => {
@@ -47,26 +49,33 @@ describe('t447u 오늘의 한마디', () => {
   })
 })
 
-type Env = { path: string; search?: string; standalone?: boolean; seen?: boolean; readyState?: string }
+type Env = { path: string; search?: string; standalone?: boolean; seen?: boolean; readyState?: string; ua?: string; dark?: boolean }
 function runSplash(env: Env, devForce = false) {
   const attrs = new Map<string, string>()
   const store = new Map<string, string>(env.seen ? [[SPLASH_KEY, '1']] : [])
   const timers: { ms: number; fn: () => void }[] = []
   const listeners: Record<string, (() => void)[]> = {}
   let now = 0
+  const metaAttrs = new Map<string, string>([['content', env.dark ? '#0f0f0f' : '#f7f7f7']])
+  const meta = { getAttribute: (k: string) => metaAttrs.get(k) ?? null, setAttribute: (k: string, v: string) => void metaAttrs.set(k, v) }
   const window: Record<string, unknown> = {
     matchMedia: (q: string) => ({ matches: Boolean(env.standalone) && q.includes('standalone') }),
   }
   const sandbox = {
     window,
     location: { pathname: env.path, search: env.search ?? '' },
-    navigator: {},
+    navigator: { userAgent: env.ua ?? 'Mozilla/5.0 (Linux; Android 10; K) Chrome/157 Mobile' },
     performance: { now: () => now },
     sessionStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) },
     setTimeout: (fn: () => void, ms: number) => void timers.push({ ms: now + ms, fn }),
     document: {
       readyState: env.readyState ?? 'loading',
-      documentElement: { setAttribute: (k: string, v: string) => void attrs.set(k, v), removeAttribute: (k: string) => void attrs.delete(k) },
+      documentElement: {
+        setAttribute: (k: string, v: string) => void attrs.set(k, v),
+        removeAttribute: (k: string) => void attrs.delete(k),
+        classList: { contains: (c: string) => c === 'dark' && Boolean(env.dark) },
+      },
+      querySelector: () => meta,
       addEventListener: (ev: string, fn: () => void) => { (listeners[ev] ??= []).push(fn) },
     },
   }
@@ -80,7 +89,7 @@ function runSplash(env: Env, devForce = false) {
     }
     now = to
   }
-  return { state: () => attrs.get('data-splash'), get shown() { return attrs.has('data-splash') }, store, advance, fire: (ev: string) => listeners[ev]?.forEach((f) => f()), setNow: (n: number) => { now = n } }
+  return { mode: () => attrs.get('data-splash-mode'), themeColor: () => metaAttrs.get('content'), state: () => attrs.get('data-splash'), get shown() { return attrs.has('data-splash') }, store, advance, fire: (ev: string) => listeners[ev]?.forEach((f) => f()), setNow: (n: number) => { now = n } }
 }
 
 describe('t447u launch splash: when it shows', () => {
@@ -130,11 +139,42 @@ describe('t447u launch splash: timing', () => {
     expect(SPLASH_MAX_MS).toBeLessThanOrEqual(2500)
   })
 
-  it('is an overlay only: hidden by default in CSS, no fade under reduced motion', () => {
-    const css = readFileSync('src/app/globals.css', 'utf8')
-    expect(css).toMatch(/\.launch-splash \{ display: none; \}/)
-    // the fade sits before A141's reduced-motion catch-all, which turns every transition off
-    expect(css.indexOf('.launch-splash')).toBeLessThan(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'))
-    expect(css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'))).toContain('transition-duration')
+  it('is an overlay only: hidden by default, inline critical CSS, no fade under reduced motion', () => {
+    const css = splashCss()
+    expect(css.startsWith('.launch-splash{display:none}')).toBe(true)
+    expect(css).toContain('@media (prefers-reduced-motion:reduce){html[data-splash] .launch-splash{transition:none}}')
+    expect(readFileSync('src/app/layout.tsx', 'utf8')).toContain('splashCss()')
+    expect(readFileSync('src/app/globals.css', 'utf8')).not.toContain('.launch-splash')
+  })
+})
+
+describe('t449u launch splash: continuous with the OS splash', () => {
+  it('copies what Chrome draws for the WebAPK: manifest background, theme colour and name', () => {
+    const m = manifest()
+    expect(SPLASH_OS.background).toBe(m.background_color)
+    expect(SPLASH_OS.themeColor).toBe(m.theme_color)
+    expect(SPLASH_OS.name).toBe(m.name)
+    expect(splashCss()).toContain(`background:${m.background_color}`)
+  })
+
+  it('uses the OS look for the installed app on Android, the theme look elsewhere', () => {
+    expect(runSplash({ path: '/feed', standalone: true }).mode()).toBe('os')
+    expect(runSplash({ path: '/feed', standalone: true, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }).mode()).toBe('theme')
+    expect(runSplash({ path: '/feed' }).mode()).toBe('theme')
+  })
+
+  it('keeps the OS splash status bar colour until it goes, then the theme colour', () => {
+    const s = runSplash({ path: '/feed', standalone: true, dark: true })
+    expect(s.themeColor()).toBe(SPLASH_OS.themeColor)
+    s.fire('DOMContentLoaded'); s.advance(SPLASH_MIN_MS)
+    expect(s.themeColor()).toBe('#0f0f0f')
+  })
+
+  it('draws the icon as Android does: central 2/3 of the maskable icon, 85.3 dp, squircle mask, inlined', () => {
+    expect(SPLASH_ICON_SIZE).toBeCloseTo(85.333, 2)
+    expect(squirclePath(100)).toBe('M50,0C10,0 0,10 0,50C0,90 10,100 50,100C90,100 100,90 100,50C100,10 90,0 50,0Z')
+    expect(SPLASH_ICON_URI).toMatch(/^data:image\/webp;base64,/)
+    expect(SPLASH_ICON_URI.length).toBeLessThan(6000)
+    expect(readFileSync('src/components/launch-splash.tsx', 'utf8')).toContain('src={SPLASH_ICON_URI}')
   })
 })

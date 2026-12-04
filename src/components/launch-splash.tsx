@@ -1,24 +1,30 @@
 import { getLocale, getT } from '@/i18n/server'
 import { dailyQuote } from '@/lib/daily-quote'
+import { SPLASH_ICON_SIZE, SPLASH_OS } from '@/lib/launch-splash'
+import { SPLASH_ICON_URI } from '@/lib/launch-splash-icon'
 
 /**
- * t447u: the launch splash markup (see src/lib/launch-splash.ts). Hidden by CSS unless the <head> script marked the
- * document with data-splash. Today's quote is picked here on the server (KST day), so nothing loads in the browser.
+ * t447u/t449u: the launch splash markup (see src/lib/launch-splash.ts). Hidden unless the <head> script marked the
+ * document with data-splash. Today's quote is picked here on the server (KST day); the icon is inlined so it is in
+ * the first paint, exactly like the OS splash it replaces.
  */
 export async function LaunchSplash() {
   const [locale, t] = await Promise.all([getLocale(), getT()])
   const q = dailyQuote()
   const ko = locale === 'ko'
+  const px = Math.round(SPLASH_ICON_SIZE)
   return (
     <div className="launch-splash" aria-hidden="true">
-      {/* the installed app's icon, as the OS splash shows it */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="ls-mark" src="/icons/icon-512.png" width={112} height={112} alt="" decoding="async" />
+      <span className="ls-ring" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- inline data URI, must paint with the HTML */}
+      <img className="ls-mark" src={SPLASH_ICON_URI} width={px} height={px} alt="" decoding="sync" />
       <figure className="ls-quote">
         <figcaption className="ls-label">{t('오늘의 한마디')}</figcaption>
         <blockquote className="ls-text">{ko ? q.ko : q.en}</blockquote>
         <p className="ls-by">— {ko ? q.by.ko : q.by.en}</p>
       </figure>
+      {/* Chrome's WebAPK splash shows the manifest name here; same text, same place (os look only) */}
+      <p className="ls-name">{SPLASH_OS.name}</p>
     </div>
   )
 }
