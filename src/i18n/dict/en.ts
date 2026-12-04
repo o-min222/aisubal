@@ -3544,8 +3544,6 @@ const en: Record<string, string> = {
   '10문항, 3분이면 내 AI 유형이 나와요. 에이전트 진단은 원할 때만 더하면 돼요.': '10 questions, about 3 minutes to your AI type. Add an agent diagnosis only if you want.',
   '검사하기': 'Take the test',
   '일주일간 보지 않기': "Don't show for a week",
-  // t447u
-  '오늘의 한마디': 'Quote of the day',
 }
 
 

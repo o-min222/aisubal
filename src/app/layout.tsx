@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { SITE_ORIGIN } from "@/lib/invite-share";
 import { PWA_BOOT_SCRIPT } from "@/lib/pwa-install";
-import { splashBootScript, splashCss } from "@/lib/launch-splash";
-import { LaunchSplash } from "@/components/launch-splash";
 import { JetBrains_Mono, Noto_Serif_KR } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import "./fonts/pretendard.css";
@@ -86,12 +84,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         {/* keep Chromium's install prompt for the '홈 화면에 추가' menu item (no mini-infobar) */}
         <script dangerouslySetInnerHTML={{ __html: PWA_BOOT_SCRIPT }} />
-        {/* t447u: launch splash with 오늘의 한마디 — decided before first paint, overlay only */}
-        <script dangerouslySetInnerHTML={{ __html: splashBootScript(process.env.NODE_ENV !== "production") }} />
-        <style dangerouslySetInnerHTML={{ __html: splashCss() }} />
       </head>
       <body className="min-h-screen antialiased">
-        <LaunchSplash />
         <I18nProvider locale={locale} dict={SHELL_DICTS[locale]}>
         {children}
         <Suspense fallback={null}>
