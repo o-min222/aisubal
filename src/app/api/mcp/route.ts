@@ -9,6 +9,7 @@ import { MODERN_PROTOCOL_VERSION, SUPPORTED_VERSIONS, SERVER_INFO_KEY, clientNam
 import { originFrom, wwwAuthenticate } from '@/lib/oauth/core'
 import { tokenUsable } from '@/lib/data/oauth'
 import { mcpOriginAllowed } from '@/lib/mcp/http-origin'
+import { bearerFrom } from '@/lib/mcp/bearer'
 import type { Rpc } from '@/lib/mcp/modern'
 
 /**
@@ -50,8 +51,7 @@ export async function POST(request: NextRequest) {
     if (!mcpOriginAllowed(request.headers.get('origin'), request.headers.get('host'), process.env.NEXT_PUBLIC_APP_URL)) {
       return rpcError(null, -32003, 'Forbidden origin', 403)
     }
-    const authHeader = request.headers.get('authorization')
-    const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null
+    const bearer = bearerFrom(request.headers.get('authorization'))
     if (!bearer && !isDevMode()) return unauthorized(request, null, 'Unauthorized', false)
 
     let body: unknown
