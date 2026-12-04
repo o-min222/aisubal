@@ -15,6 +15,7 @@ import { PullToRefresh } from '@/components/shell/pull-to-refresh'
 import { JustPosted } from '@/components/timeline/just-posted'
 import type { ShellMember } from '@/components/shell/nav-items'
 import { SeenPing } from '@/components/shell/seen-ping'
+import { OpeningTracker } from '@/components/shell/daily-quote'
 import { SessionKeepalive } from '@/components/shell/session-keepalive'
 import { PendingQuizClaim } from '@/components/card/pending-quiz-claim'
 import { TestPromo } from '@/components/card/test-promo'
@@ -74,6 +75,7 @@ export async function MemberShell({ member, children }: { member: Member; childr
       <TopBar me={me} />
       <PullToRefresh />
       <SeenPing />
+      <OpeningTracker />
       <SessionKeepalive />
       <PendingQuizClaim />
       <Suspense fallback={null}>

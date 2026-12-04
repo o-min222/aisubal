@@ -2,11 +2,14 @@
 
 // A67: client components: a prefetched loading state no longer costs a server locale lookup (DB) per link
 import { useT } from '@/i18n/client'
+import { DailyQuote } from '@/components/shell/daily-quote'
 
-export function TimelineSkeleton({ count = 4 }: { count?: number }) {
+/** `quote`: the route-level loading screens (t447u) lead with 오늘의 한마디 while the app opens */
+export function TimelineSkeleton({ count = 4, quote = false }: { count?: number; quote?: boolean }) {
   const st = useT()
   return (
     <div className="timeline-list" aria-busy="true" aria-label={st('불러오는 중')}>
+      {quote && <DailyQuote />}
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="timeline-card">
           <div className="flex gap-3">
@@ -23,10 +26,11 @@ export function TimelineSkeleton({ count = 4 }: { count?: number }) {
   )
 }
 
-export function PageSkeleton() {
+export function PageSkeleton({ quote = false }: { quote?: boolean }) {
   const st = useT()
   return (
     <div className="space-y-3" aria-busy="true" aria-label={st('불러오는 중')}>
+      {quote && <DailyQuote />}
       <span className="skeleton block h-7 w-40 rounded" />
       <span className="skeleton block h-24 w-full rounded-xl" />
       <span className="skeleton block h-24 w-full rounded-xl" />

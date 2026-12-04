@@ -4381,3 +4381,9 @@ html[data-topbar-hidden] .article-editor-bar { top: env(safe-area-inset-top, 0px
 .tpromo-foot button:hover { color: var(--n-111); }
 @keyframes tpromo-fade { from { opacity: 0 } }
 @keyframes tpromo-up { from { transform: translateY(24px); opacity: 0 } }
+
+/* t447u: 오늘의 한마디 — flat, muted, centered at the top of the opening screen */
+.daily-quote { margin: 4px auto 14px; padding: 6px 16px 2px; max-width: 34rem; text-align: center; }
+.daily-quote .dq-label { font-size: 11px; letter-spacing: 0.04em; color: var(--n-999); margin-bottom: 6px; }
+.daily-quote .dq-text { margin: 0; font-size: 14px; line-height: 1.6; color: var(--n-555); text-wrap: balance; word-break: keep-all; }
+.daily-quote .dq-by { margin-top: 4px; font-size: 12px; color: var(--n-888); }
