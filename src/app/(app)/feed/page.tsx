@@ -13,7 +13,6 @@ import { Composer } from '@/components/feed/composer'
 import { FeedFilter } from '@/components/feed/feed-filter'
 import { FeedBoard } from '@/components/feed/feed-board'
 import { FeedTimeline } from '@/components/feed/feed-timeline'
-import { DailyQuote } from '@/components/shell/daily-quote'
 import { pendingKey } from '@/lib/pending-rules'
 import { T } from '@/i18n/t'
 import { msg } from '@/i18n/translate'
@@ -61,8 +60,6 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-3 feed-page">
       <h1 className="sr-only"><T>사람 피드</T></h1>
-      {/* t447u: the opening screen's 오늘의 한마디 stays put when the posts arrive (gone after the first page change) */}
-      <DailyQuote />
       {/* A59: no tab bar — the posts get the space; the scope is one small text menu */}
       <div className="feed-head">
         <FeedFilter active={scope} items={FEED_SCOPES.map((s) => ({ id: s.id, label: s.label, href: feedHref(s.id) }))} />
