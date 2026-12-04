@@ -8,10 +8,9 @@ import {
   feedbackWebhookHeaders,
   feedbackNotifyRecipients,
   FEEDBACK_THANKS,
-  progressSignature,
-  verifyProgressSignature,
   type FeedbackItem,
 } from '@/lib/feedback'
+import { progressSignature, verifyProgressSignature } from '@/lib/feedback-signature'
 
 const read = (p: string) => readFileSync(p, 'utf8')
 

@@ -669,16 +669,21 @@ function articleToTimeline(a: ArticleCard): TimelinePost {
   }
 }
 
+const articleBounds = (posts: TimelinePost[], page: number) => ({
+  after: posts.length ? posts[posts.length - 1].createdAt : null,
+  before: posts.length && page > 1 ? posts[0].createdAt : null,
+})
+const articleScope = (scope: string | undefined) => (scope === 'for_you' ? 'recommended' : (scope ?? 'all'))
+
 async function withArticleCards(
   posts: TimelinePost[],
   scope: string | undefined,
   opts: { groupId?: string | null; authorId?: string | null; q?: string | null; page?: number },
+  started?: Promise<ArticleCard[]> | null,
 ): Promise<TimelinePost[]> {
   if (opts.groupId || opts.authorId || opts.q) return posts
-  const after = posts.length ? posts[posts.length - 1].createdAt : null
-  const before = posts.length && (opts.page ?? 1) > 1 ? posts[0].createdAt : null
-  const mapped = scope === 'for_you' ? 'recommended' : (scope ?? 'all')
-  const articles = await listFeedArticleCards(mapped, after, before).catch(() => [])
+  const { after, before } = articleBounds(posts, opts.page ?? 1)
+  const articles = await (started ?? listFeedArticleCards(articleScope(scope), after, before)).catch(() => [])
   if (!articles.length) return posts
   const cards = articles.map(articleToTimeline)
   const seen = new Set(posts.map((p) => p.id))
@@ -692,8 +697,20 @@ export async function listFeedPage(
 ): Promise<{ posts: TimelinePost[]; page: number; totalPages: number; total: number; hasMore: boolean }> {
   const size = opts.pageSize ?? PAGE_SIZE
   const withCount = opts.count !== false
-  const { posts, total } = await queryFeed(viewerId, { ...opts, limit: size, offset: (opts.page - 1) * size }, withCount, listExtras(viewerId))
-  const merged = await withArticleCards(posts, opts.scope, { ...opts, page: opts.page })
+  // t446u: 전체 / 인기 pages come straight from queryFeedBase (no repost merge, no re-ranking), so the article cards
+  // can be fetched in the same wave as the other enrichers: same rows, same order, same time bounds
+  const direct = (opts.scope ?? 'all') === 'all' || opts.scope === 'popular'
+  let started: Promise<ArticleCard[]> | null = null
+  const early: Enricher[] = direct && !opts.groupId && !opts.authorId && !opts.q
+    ? [async (p) => {
+        const { after, before } = articleBounds(p, opts.page)
+        started = listFeedArticleCards(articleScope(opts.scope), after, before)
+        started.catch(() => undefined) // awaited (and its failure handled) in withArticleCards
+        return p
+      }]
+    : []
+  const { posts, total } = await queryFeed(viewerId, { ...opts, limit: size, offset: (opts.page - 1) * size }, withCount, [...listExtras(viewerId), ...early])
+  const merged = await withArticleCards(posts, opts.scope, { ...opts, page: opts.page }, started)
   const t = total ?? posts.length
   const totalPages = Math.max(1, Math.ceil(t / size))
   return { posts: merged, page: opts.page, total: t, totalPages, hasMore: withCount ? opts.page < totalPages : posts.length === size }

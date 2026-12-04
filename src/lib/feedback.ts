@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 
 /**
@@ -176,30 +175,9 @@ export function feedbackWebhookBody(
 
 /* ---------- bot → POST /api/feedback/progress ---------- */
 
-const PROGRESS_MAX_SKEW_S = 300
+export const PROGRESS_MAX_SKEW_S = 300
 export const progressBodySchema = z.object({
   feedback_id: z.string().uuid(),
   status: z.enum(['in_progress', 'deployed']),
   note: z.string().max(500).optional().nullable(),
 })
-
-/** hex HMAC-SHA256 of `${timestamp}.${rawBody}` */
-export function progressSignature(secret: string, timestamp: string, rawBody: string): string {
-  return createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex')
-}
-
-/** X-Feedback-Timestamp (unix seconds) within 5 minutes, X-Feedback-Signature `sha256=<hex>` matching. */
-export function verifyProgressSignature(
-  secret: string | undefined,
-  timestamp: string | null,
-  signature: string | null,
-  rawBody: string,
-  nowS: number
-): boolean {
-  if (!secret || !timestamp || !signature || !/^\d{9,11}$/.test(timestamp)) return false
-  if (Math.abs(nowS - Number(timestamp)) > PROGRESS_MAX_SKEW_S) return false
-  const got = signature.startsWith('sha256=') ? signature.slice(7) : signature
-  if (!/^[0-9a-f]{64}$/i.test(got)) return false
-  const want = progressSignature(secret, timestamp, rawBody)
-  return timingSafeEqual(Buffer.from(want, 'hex'), Buffer.from(got.toLowerCase(), 'hex'))
-}

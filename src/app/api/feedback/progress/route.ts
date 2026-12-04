@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { progressBodySchema, verifyProgressSignature } from '@/lib/feedback'
+import { progressBodySchema } from '@/lib/feedback'
+import { verifyProgressSignature } from '@/lib/feedback-signature'
 import { FeedbackError, feedbackProgress } from '@/lib/data/feedback'
 
 const H = { 'Cache-Control': 'no-store' }

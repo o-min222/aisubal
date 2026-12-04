@@ -148,7 +148,9 @@ describe('A137 · wiring, docs, capabilities, migration', () => {
     expect(inst).toMatch(/Do not use 최신화/)
     const list = read('src/components/agents/agent-list.tsx')
     expect(list).toContain('새 도구가 있어요 · 다시 연결')
-    expect(list).toContain('toolsCatalogBehind')
+    // t446u: computed by GET /api/tokens; the client only reads the flag (no catalog hash in the browser)
+    expect(list).toContain('t.toolsBehind &&')
+    expect(read('src/app/api/tokens/route.ts')).toMatch(/toolsBehind: toolsCatalogBehind\(/)
   })
 
   it('0154 locks the new columns down and only stamps tools/list through mcp_ping', () => {

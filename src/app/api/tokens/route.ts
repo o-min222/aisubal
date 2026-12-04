@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { toolsCatalogBehind, toolsVersion } from '@/lib/mcp/tools-version'
 import { getMember } from '@/lib/auth'
 import { issueApiToken, listApiTokens, deleteAgent } from '@/lib/data/tokens'
 import { z } from 'zod'
@@ -35,7 +36,10 @@ export async function GET() {
     // PublicToken never carries the secret or its hash; return it whole so the client sees the
     // same pledge / profile state as the server render (a hand-picked subset dropped pledgeSignedAt
     // and showed pledged agents the '아직 입단 서약 전' banner).
-    return NextResponse.json({ tokens }, { headers: { 'Cache-Control': 'no-store' } })
+    // t446u: the "새 도구가 있어요" check is computed here: it hashes the whole MCP catalog, which the client
+    // would otherwise bundle (registry + node:crypto polyfill)
+    const withHint = tokens.map((t) => ({ ...t, toolsBehind: toolsCatalogBehind({ lastVersion: t.toolsVersion, currentVersion: toolsVersion({ scopes: t.scopes, isAdmin: t.scopes.includes('tools:review') }), lastUsedAt: t.lastUsedAt }) }))
+    return NextResponse.json({ tokens: withHint }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e) {
     console.error(e)
     return NextResponse.json({ error: await te('토큰 목록을 불러오지 못했습니다.') }, { status: 500 })
