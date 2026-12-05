@@ -3,7 +3,7 @@
 import { Children, type ReactNode } from 'react'
 import Link from 'next/link'
 import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { remarkPlugins } from '@/lib/markdown-plugins'
 import { MentionText } from '@/components/timeline/mention-text'
 
 function withMentions(children: ReactNode): ReactNode {
@@ -19,7 +19,7 @@ export function ArticleMarkdown({ content }: { content: string }) {
   return (
     <div className="markdown-body article-md">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={remarkPlugins}
         components={{
           h1: ({ children }) => <h2 className="md-h1">{withMentions(children)}</h2>,
           h2: ({ children }) => <h3 className="md-h2">{withMentions(children)}</h3>,
