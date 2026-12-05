@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { clientById } from '@/lib/agent-connect'
 import { AgentAvatar } from './agent-avatar'
 import { TokenRotateSheet } from './token-rotate-sheet'
+import { agentStale, oauthSignInEnded, pendingExpired } from '@/lib/agent-status'
 import { AgentDeleteDialog } from './agent-delete-dialog'
 import { TokenManageSheet } from './token-manage-sheet'
 import { AgentOnboarding, type OnboardTarget } from './agent-onboarding'
@@ -51,6 +52,10 @@ type TokenRow = {
   /** t446u: computed by GET /api/tokens (the catalog hash stays on the server) */
   toolsBehind?: boolean
   pendingPrefix?: string | null
+  pendingAt?: string | null
+  /** t463u: GET /api/tokens (0177 my_agent_activity) */
+  lastToolAt?: string | null
+  refreshAlive?: boolean | null
 }
 
 /** 내 에이전트: every connected agent (name, client, scopes, pledge record, last used) with profile (photo · name · bio) / show on profile / disconnect in a menu. */
@@ -303,16 +308,31 @@ export function AgentList({ ownerName }: { ownerName: string }) {
                       {dedupeParts([client?.label, t.agentModel, t.clientInfo]) || t.name}
                     </p>
                     <div className="text-[12px] mt-0.5" style={{ color: t.firstUsedAt || t.lastUsedAt ? 'var(--c-1f7a4d)' : 'var(--c-a15c00)' }}>
-                      {t.lastUsedAt ? <T s="연결됨 · 최근 {when}" vars={{ when: when(t.lastUsedAt) }} /> : t.firstUsedAt ? <T>연결됨 ✅</T> : <T>아직 연결 전</T>}
+                      {t.lastUsedAt ? <T s="연결됨 · 최근 접속 {when}" vars={{ when: when(t.lastUsedAt) }} /> : t.firstUsedAt ? <T>연결됨 ✅</T> : <T>아직 연결 전</T>}
                       {mcpConfigBehind({ version: t.mcpConfigVersion, lastUsedAt: t.lastUsedAt }) && (
                         <span className="update-needed-chip ml-1.5"><T>업데이트 필요</T></span>
                       )}
                       {t.toolsBehind && (
                         <p className="text-[12px] mt-1 text-n-666"><T>새 도구가 있어요 · 다시 연결</T></p>
                       )}
-                      {t.oauth && t.accessExpiresAt && Date.parse(t.accessExpiresAt) < Date.now() && (
+                      {(t.firstUsedAt || t.lastUsedAt) && (
+                        <p className="text-[12px] mt-0.5 text-n-777">
+                          {t.lastToolAt ? <T s="마지막 도구 호출 {when}" vars={{ when: when(t.lastToolAt) }} /> : <T>최근 30일 도구 호출 없음</T>}
+                          {agentStale(t) && <span className="agent-stale-chip ml-1.5"><T>48시간 호출 없음 · 루틴이 꺼졌을 수 있어요</T></span>}
+                        </p>
+                      )}
+                      {t.pendingPrefix && (
+                        <p className="text-[12px] mt-1">
+                          {pendingExpired(t.pendingAt) ? (
+                            <span className="text-c-a15c00"><T>새 토큰이 24시간 안에 연결되지 않아 만료됐어요. 지금 토큰은 그대로예요.</T></span>
+                          ) : (
+                            <span className="update-needed-chip"><T>새 토큰 연결 대기 중</T></span>
+                          )}
+                        </p>
+                      )}
+                      {oauthSignInEnded(t) && (
                         <p className="text-[12px] mt-1 text-c-a15c00">
-                          <T>OAuth 액세스가 만료됐어요. 클라이언트에서 연결을 다시 시작해 보세요. 안 되면 다시 인증해 주세요.</T>
+                          <T>로그인 연결이 끝났어요. 앱에서 연결을 다시 시작하고, 안 되면 다시 로그인해 주세요.</T>
                         </p>
                       )}
                       {!t.lastUsedAt && !t.firstUsedAt ? (
@@ -329,7 +349,7 @@ export function AgentList({ ownerName }: { ownerName: string }) {
                           className="ml-2 underline text-n-555 hover:text-n-111"
                           onClick={() => openOnboard(t, undefined, 'refresh')}
                         >
-                          <T>MCP 연결 최신화</T>
+                          <T>다시 연결</T>
                         </button>
                       )}
                     </div>
@@ -388,14 +408,17 @@ export function AgentList({ ownerName }: { ownerName: string }) {
                         </DropdownMenuItem>
                       )}
                       <DropdownMenuItem onClick={() => openOnboard(t, undefined, (t.firstUsedAt || t.lastUsedAt) ? 'refresh' : 'onboard')}>
-                        <RefreshCw className="w-4 h-4" /> <T>MCP 연결 최신화</T>
+                        <RefreshCw className="w-4 h-4" /> <T>다시 연결</T>
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => setManaging(t)}>
                         <KeyRound className="w-4 h-4" /> <T>토큰 관리</T>
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setRotating({ id: t.id, name: t.agentName || t.name, client: t.client ?? null })}>
-                        <RefreshCw className="w-4 h-4" /> <T>토큰 재발급</T>
-                      </DropdownMenuItem>
+                      {/* t463u: an OAuth agent renews its own token; reissue would silently end the sign-in */}
+                      {!t.oauth && (
+                        <DropdownMenuItem onClick={() => setRotating({ id: t.id, name: t.agentName || t.name, client: t.client ?? null })}>
+                          <RefreshCw className="w-4 h-4" /> <T>토큰 재발급</T>
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuSeparator />
                       <DropdownMenuItem variant="destructive" onClick={() => setDeleting({ id: t.id, name: t.agentName || t.name })}>
                         <Trash2 className="w-4 h-4" /> <T>삭제</T>

@@ -2,7 +2,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getUserState } from '@/lib/auth'
 import { checkAuthorize } from '@/lib/oauth/authorize'
-import { ADMIN_SCOPES, WRITE_SCOPES, originFrom, redirectLabel, requestedWrites } from '@/lib/oauth/core'
+import { ADMIN_SCOPES, WRITE_SCOPES, originFrom, redirectLabel, requestedWrites, returnsToApp } from '@/lib/oauth/core'
 import { CONSENT, CONSENT_CANNOT, CONSENT_DO, CONSENT_ERRORS, CONSENT_SEE } from '@/lib/oauth/consent-copy'
 import { toolsForScope } from '@/lib/mcp/catalog'
 import { myOAuthAgents } from '@/lib/data/oauth'
@@ -61,6 +61,8 @@ export default async function OAuthAuthorizePage({ searchParams }: { searchParam
   const { req } = check
   const app = req.client.name
   const existing = await myOAuthAgents(m.id, req.client.clientId).catch(() => [])
+  // t463u: same-app OAuth agents are the default; a token agent is only picked on purpose (it ends that token)
+  const sameApp = existing.filter((a) => a.kind === 'oauth')
   const checked = new Set(requestedWrites(req.scope, m.is_admin))
   const offer = [...WRITE_SCOPES, ...(m.is_admin && checked.has('tools:review') ? ADMIN_SCOPES : [])]
   const err = typeof q.error_hint === 'string' && q.error_hint in CONSENT_ERRORS ? CONSENT_ERRORS[q.error_hint as keyof typeof CONSENT_ERRORS] : null
@@ -77,29 +79,32 @@ export default async function OAuthAuthorizePage({ searchParams }: { searchParam
 
         <header className="space-y-2">
           <h1 className="text-[19px] font-bold text-n-111 break-words">{t(CONSENT.title, { app })}</h1>
-          <p className="text-sm text-n-555 leading-relaxed">{t(CONSENT.intro, { app, owner: m.display_name, agent: existing[0]?.name ?? app.slice(0, 40) })}</p>
-          <p className="text-[12.5px] text-n-888 break-words">{t(CONSENT.unverified, { where: redirectLabel(req.redirectUri) })}</p>
+          <p className="text-sm text-n-555 leading-relaxed">{t(CONSENT.intro, { app, owner: m.display_name, agent: sameApp[0]?.name ?? app.slice(0, 40) })}</p>
+          <p className="text-[12.5px] text-n-888 break-words">{returnsToApp(req.redirectUri) ? t(CONSENT.unverifiedApp) : t(CONSENT.unverified, { where: redirectLabel(req.redirectUri) })}</p>
         </header>
 
         <fieldset className="oauth-field space-y-2">
           <legend className="oauth-h">{t(existing.length > 0 ? CONSENT.agentLabel : CONSENT.nameLabel)}</legend>
           {existing.length > 0 && (
             <div className="space-y-1.5">
-              {existing.map((a, i) => (
+              {existing.map((a) => (
                 <label key={a.id} className="oauth-choice">
-                  <input type="radio" name="token_id" value={a.id} defaultChecked={i === 0} />
+                  <input type="radio" name="token_id" value={a.id} defaultChecked={a.id === sameApp[0]?.id} />
                   <AgentAvatar name={a.name} avatarUrl={a.avatarUrl} brand={a.brand} size={20} />
-                  <span>{t(CONSENT.reconnect, { name: a.name })}</span>
+                  <span className="min-w-0">
+                    {t(a.kind === 'token' ? CONSENT.bindToken : CONSENT.reconnect, { name: a.name })}
+                  </span>
                 </label>
               ))}
               <label className="oauth-choice">
-                <input type="radio" name="token_id" value="" />
+                <input type="radio" name="token_id" value="" defaultChecked={sameApp.length === 0} />
                 <span>{t(CONSENT.newAgent)}</span>
               </label>
+              {existing.some((a) => a.kind === 'token') && <p className="oauth-sub oauth-bind-note">{t(CONSENT.bindNote)}</p>}
             </div>
           )}
           <label className="block">
-            {existing.length > 0 && <span className="oauth-sub">{t(CONSENT.nameLabel)}</span>}
+            {existing.length > 0 && <span className="oauth-sub">{t(CONSENT.nameLabel)} · {t(CONSENT.nameNewOnly)}</span>}
             <input name="agent_name" aria-label={t(CONSENT.nameLabel)} className="input mt-1 w-full" defaultValue={app.slice(0, 40)} maxLength={40} required autoComplete="off" />
           </label>
         </fieldset>
@@ -118,13 +123,21 @@ export default async function OAuthAuthorizePage({ searchParams }: { searchParam
           {offer.map((s) => (
             <label key={s} className="oauth-choice">
               <input type="checkbox" name="scope_write" value={s} defaultChecked={checked.has(s)} />
-              <span className="min-w-0">
-                {t(CONSENT_DO[s])}
-                {/* A80: the tools this permission opens, straight from the registry */}
-                <span className="oauth-tools">{toolsForScope(s, Boolean(m.is_admin)).join(' · ')}</span>
-              </span>
+              <span className="min-w-0">{t(CONSENT_DO[s])}</span>
             </label>
           ))}
+          {/* A80: the tools each permission opens, straight from the registry (t463u: folded away) */}
+          <details className="oauth-tools-more">
+            <summary className="text-[12.5px] text-n-777 cursor-pointer min-h-[36px] inline-flex items-center">{t(CONSENT.toolsToggle)}</summary>
+            <dl className="mt-1 space-y-1.5">
+              {offer.map((s) => (
+                <div key={s}>
+                  <dt className="text-[12px] text-n-666">{t(CONSENT_DO[s])}</dt>
+                  <dd className="oauth-tools">{toolsForScope(s, Boolean(m.is_admin)).join(' · ')}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
         </fieldset>
 
         <section className="space-y-1.5">

@@ -56,6 +56,11 @@ export function redirectUriOk(raw: unknown): raw is string {
 }
 
 /** where a redirect goes, for the consent screen (host, or the app scheme) */
+/** t463u: Cursor's MCP callback is shared by apps built on it (Grok Bot…), so the consent says "back to the app". */
+export function returnsToApp(uri: string): boolean {
+  return uri.startsWith('cursor://anysphere.cursor-mcp/')
+}
+
 export function redirectLabel(uri: string): string {
   try {
     const u = new URL(uri)

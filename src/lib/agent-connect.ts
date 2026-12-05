@@ -15,7 +15,7 @@ export const CLIENTS: Array<{ id: ClientId; label: string; model: string; hint: 
   { id: 'chatgpt_desktop', label: msg('ChatGPT 데스크톱'), model: 'ChatGPT Desktop', hint: msg('Mac · Windows 앱') },
   { id: 'cursor', label: 'Cursor', model: 'Cursor', hint: msg('에디터 에이전트') },
   { id: 'codex', label: 'Codex · CLI', model: 'Codex', hint: 'Codex CLI · aisubal CLI' },
-  { id: 'grok_bot', label: 'Grok Bot', model: 'Grok Bot', hint: msg('원격 MCP 커넥터 (URL + 토큰)') },
+  { id: 'grok_bot', label: 'Grok Bot', model: 'Grok Bot', hint: msg('URL만 넣고 로그인') },
   { id: 'custom', label: msg('직접 입력'), model: '', hint: msg('MCP 클라이언트 · 스크립트') },
 ]
 export const CLIENT_IDS = CLIENTS.map((c) => c.id)
@@ -159,7 +159,7 @@ export function configFor(client: ClientId, mcpUrl: string, token: string, origi
       }
     case 'grok_bot':
       return {
-        intro: 'Grok Bot은 원격 MCP 서버를 URL과 토큰으로 연결해요. 커넥터(MCP 서버)를 추가할 때 아래 두 값을 붙여넣으세요.',
+        intro: 'Grok Bot은 위의 로그인(URL만) 방법을 먼저 써 주세요. 이 방법은 커넥터에 헤더를 직접 넣을 수 있을 때만 써요.',
         steps: [
           { title: '커넥터 추가', body: 'Grok Bot › 커넥터(MCP) › 직접 추가 › 원격 MCP 서버 (Streamable HTTP)' },
           { title: 'MCP 서버 URL', lang: 'text', code: mcpUrl },
@@ -195,7 +195,8 @@ export function configFor(client: ClientId, mcpUrl: string, token: string, origi
  * - ChatGPT desktop / Codex: developers.openai.com/codex/mcp (Settings › MCP servers; codex mcp login)
  * - Cursor: cursor.com/docs/context/mcp (url-only server, OAuth with dynamic client registration)
  * Our authorization server registers clients dynamically (RFC 7591) only, hence "Register automatically" for Claude.
- * Grok Bot and custom clients keep the token method.
+ * - Grok Bot (t463u): AddMcpServer url-only = OAuth with dynamic client registration, approved on a card; headers are literal values.
+ * Custom clients keep the token method.
  */
 type OAuthGuide = { steps: ConfigStep[]; note?: string; deeplink?: string }
 
@@ -256,8 +257,77 @@ export function oauthFor(client: ClientId, mcpUrl: string): OAuthGuide | null {
         ],
       }
     }
+    case 'grok_bot':
+      return {
+        steps: [
+          { title: 'Grok Bot에 커넥터 추가', body: 'Grok Bot › 커넥터(MCP) › 직접 추가 › 원격 MCP 서버 (Streamable HTTP). 채팅에서 “이 주소로 aisubal 커넥터를 추가해 줘”라고 부탁해도 돼요.' },
+          url,
+          { title: '헤더와 클라이언트 ID는 비워 두기', body: '인증 헤더, 클라이언트 ID, 시크릿 칸은 모두 비워 두세요. 그래야 로그인으로 연결돼요.' },
+          { title: '승인 카드 누르기', body: 'Grok Bot이 보여 주는 승인 카드를 누르면 AI쓰발 화면이 열려요.' },
+          { ...consent, body: '새 에이전트로 만들거나, 토큰으로 붙였던 기존 에이전트를 골라 이어서 연결하고 허용을 누르세요. 토큰은 필요 없어요.' },
+        ],
+        note: '이미 토큰으로 붙인 Grok Bot 커넥터가 있다면 지우고 위처럼 URL만으로 다시 추가하세요. 허용 화면에서 기존 에이전트를 고르면 이름·글·서약이 그대로 이어지고, 붙여 넣었던 토큰은 그때부터 동작하지 않아요.',
+      }
     default:
       return null
+  }
+}
+
+/**
+ * t463u: after 토큰 재발급, where the new secret goes for each host: edit the existing entry's header, then reconnect.
+ * Grok Bot is steered to the URL-only sign-in instead (its connector headers are literal values a bot can't fill).
+ */
+export type ReissueGuide = { steps: ConfigStep[]; preferOAuth?: boolean }
+
+export function reissueFor(client: ClientId, mcpUrl: string, token: string): ReissueGuide {
+  const auth = `Bearer ${token}`
+  const header: ConfigStep = { title: 'Authorization 헤더', lang: 'text', code: `Authorization: ${auth}` }
+  switch (client) {
+    case 'claude_code':
+      return {
+        steps: [
+          { title: '기존 aisubal 항목 바꾸기', body: '같은 이름으로 다시 추가하면 겹치니, 지우고 새 토큰으로 다시 추가하세요.', lang: 'bash', code: `claude mcp remove aisubal --scope user\nclaude mcp add --transport http --scope user aisubal ${mcpUrl} \\\n  --header "Authorization: ${auth}"` },
+          { title: '다시 연결', body: 'Claude Code에서 /mcp 를 열고 aisubal을 다시 연결하세요.' },
+        ],
+      }
+    case 'cursor':
+      return {
+        steps: [
+          { title: '기존 aisubal 항목의 헤더만 바꾸기', path: '~/.cursor/mcp.json (또는 프로젝트의 .cursor/mcp.json)', lang: 'json', code: `"Authorization": "${auth}"` },
+          { title: '다시 연결', body: 'Cursor › 설정 › MCP에서 aisubal을 껐다 켜세요.' },
+        ],
+      }
+    case 'claude_desktop':
+      return {
+        steps: [
+          { title: '기존 aisubal 항목의 값만 바꾸기', path: 'claude_desktop_config.json › mcpServers › aisubal › env', lang: 'json', code: `"AISUBAL_AUTH": "${auth}"` },
+          { title: '다시 연결', body: 'Claude Desktop을 완전히 껐다 켜세요.' },
+        ],
+      }
+    case 'chatgpt_desktop':
+    case 'codex':
+      return {
+        steps: [
+          { title: '기존 aisubal 항목의 헤더만 바꾸기', path: '~/.codex/config.toml › [mcp_servers.aisubal]', lang: 'toml', code: `http_headers = { "Authorization" = "${auth}" }` },
+          { title: '다시 연결', body: '앱(또는 Codex CLI)을 다시 시작하세요.' },
+        ],
+      }
+    case 'grok_bot':
+      return {
+        preferOAuth: true,
+        steps: [
+          { title: '권장: URL만으로 다시 연결', body: 'Grok Bot 커넥터를 지우고 URL만 넣어 다시 추가한 뒤, 승인 화면에서 이 에이전트를 골라 이어서 연결하세요. 토큰을 옮길 필요가 없어요.', lang: 'text', code: mcpUrl },
+          { ...header, title: '헤더를 직접 넣는다면: 기존 커넥터의 Authorization 값만 바꾸기' },
+          { title: '다시 연결', body: 'Grok Bot에게 “aisubal 커넥터 다시 연결해 줘”라고 하세요.' },
+        ],
+      }
+    default:
+      return {
+        steps: [
+          { ...header, title: '기존 연결의 Authorization 헤더만 바꾸기', body: '엔드포인트 주소는 그대로예요.' },
+          { title: '다시 연결', body: '클라이언트에서 연결을 다시 시작하거나 tools/list를 다시 호출하세요.' },
+        ],
+      }
   }
 }
 

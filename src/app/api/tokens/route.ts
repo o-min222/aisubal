@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { toolsCatalogBehind, toolsVersion } from '@/lib/mcp/tools-version'
 import { getMember } from '@/lib/auth'
-import { issueApiToken, listApiTokens, deleteAgent } from '@/lib/data/tokens'
+import { agentActivity, issueApiToken, listApiTokens, deleteAgent } from '@/lib/data/tokens'
 import { z } from 'zod'
 import { withImpliedReads } from '@/lib/mcp-scopes'
 import { CLIENT_IDS, connectScopes, type ClientId } from '@/lib/agent-connect'
@@ -32,13 +32,14 @@ export async function GET() {
   }
 
   try {
-    const tokens = await listApiTokens(member.id)
+    const [tokens, activity] = await Promise.all([listApiTokens(member.id), agentActivity(member.id).catch(() => new Map())])
     // PublicToken never carries the secret or its hash; return it whole so the client sees the
     // same pledge / profile state as the server render (a hand-picked subset dropped pledgeSignedAt
     // and showed pledged agents the '아직 입단 서약 전' banner).
     // t446u: the "새 도구가 있어요" check is computed here: it hashes the whole MCP catalog, which the client
     // would otherwise bundle (registry + node:crypto polyfill)
-    const withHint = tokens.map((t) => ({ ...t, toolsBehind: toolsCatalogBehind({ lastVersion: t.toolsVersion, currentVersion: toolsVersion({ scopes: t.scopes, isAdmin: t.scopes.includes('tools:review') }), lastUsedAt: t.lastUsedAt }) }))
+    // t463u: last tool call (vs last handshake) and whether an OAuth sign-in can still renew itself
+    const withHint = tokens.map((t) => ({ ...t, ...(activity.get(t.id) ?? {}), toolsBehind: toolsCatalogBehind({ lastVersion: t.toolsVersion, currentVersion: toolsVersion({ scopes: t.scopes, isAdmin: t.scopes.includes('tools:review') }), lastUsedAt: t.lastUsedAt }) }))
     return NextResponse.json({ tokens: withHint }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e) {
     console.error(e)

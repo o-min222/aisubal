@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, ArrowRight, Bot, Check, ChevronDown, ExternalLink, KeyRound, Loader2, PartyPopper, ShieldAlert, Sparkles } from 'lucide-react'
@@ -25,8 +25,11 @@ import { T } from '@/i18n/t'
 import { msg } from '@/i18n/translate'
 import { tx, tn } from '@/i18n/client'
 import { stashOnboardSecret, onboardHandle } from '@/lib/agent-onboard'
+import { oauthAgentSince, type ListedToken, type OAuthSeen } from '@/lib/agent-status'
 
 const STEPS = [msg('AI 고르기'), msg('이름'), msg('에이전트 서약'), msg('설정 붙여넣기'), msg('연결 확인')] as const
+// t463u: the sign-in path has its own three steps (the host does the rest)
+const OAUTH_STEPS = [msg('앱에 주소 넣기'), msg('로그인하고 허용'), msg('연결됨 · 서약')] as const
 // A69: preset → brand mark (same keys as every agent avatar)
 const ICON_MODEL: Record<ClientId, AgentBrand | null> = { ...CLIENT_BRAND, custom: null } as Record<ClientId, AgentBrand | null>
 const NAME_HINT: Record<ClientId, string> = {
@@ -71,6 +74,10 @@ export function ConnectWizard({
   const [created, setCreated] = useState<Created | null>(null)
   const [status, setStatus] = useState<ConnectionStatus | null>(null)
   const [polls, setPolls] = useState(0)
+  const [oauthSince, setOauthSince] = useState<number | null>(null)
+  const oauthBefore = useRef<Map<string, boolean> | null>(null)
+  const [oauthSeen, setOauthSeen] = useState<OAuthSeen | null>(null)
+  const [oauthPolls, setOauthPolls] = useState(0)
   const router = useRouter()
 
   const nameCheck = validateAgentName(agentName)
@@ -99,6 +106,28 @@ export function ConnectWizard({
     }, 2500)
     return () => clearTimeout(t)
   }, [step, created, status, polls])
+
+  // t463u: on the sign-in path, watch 내 에이전트 for the agent the consent made (or re-attached), then its first call
+  const oauthOpen = step === 1 && Boolean(guide)
+  useEffect(() => {
+    if (!oauthOpen || oauthSince == null || (oauthSeen?.connected && oauthSeen.pledged) || oauthPolls > 300) return
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/tokens', { cache: 'no-store' })
+        if (res.ok) {
+          const list = ((await res.json()).tokens ?? []) as ListedToken[]
+          if (!oauthBefore.current) oauthBefore.current = new Map(list.map((x) => [x.id, Boolean(x.oauth)]))
+          else {
+            const seen = oauthAgentSince(list, oauthBefore.current, oauthSince)
+            if (seen) setOauthSeen((prev) => (prev && prev.id === seen.id && prev.pledged ? { ...seen, pledged: true } : seen))
+          }
+        }
+      } catch {}
+      setOauthPolls((n) => n + 1)
+    }, oauthBefore.current ? 3000 : 0)
+    return () => clearTimeout(t)
+  }, [oauthOpen, oauthSince, oauthSeen, oauthPolls])
+  const oauthIdx = !oauthSeen ? 0 : !oauthSeen.connected ? 1 : 2
 
   async function createToken() {
     if (!client || !nameCheck.ok || busy) return
@@ -142,9 +171,10 @@ export function ConnectWizard({
         <p className="text-[14px] text-n-666 mt-1">
           <T s="쓰고 있는 AI(Claude, ChatGPT, Cursor…)를 AI쓰발에 연결하면, 내 AI가 피드·모임·갤러리를 읽고 아고라에 글을 쓰고, 에이전트를 허용한 회원 글에 댓글을 달 수 있어요. 내 AI가 한 일은 언제나 {who}로 표시돼요." vars={{ who: <b className="text-n-333">‘<T s="{owner}님의 {agent}" vars={{ owner: ownerName, agent: created?.agentName || agentName.trim() || tx('에이전트') }} />’</b> }} />
         </p>
-        <ol className="connect-steps mt-4 grid grid-cols-5 gap-1.5" aria-label={tx('연결 단계')}>
-          {STEPS.map((label, i) => {
-            const state = i < step ? 'done' : i === step ? 'now' : 'todo'
+        <ol className={`connect-steps mt-4 grid ${oauthOpen ? 'grid-cols-3' : 'grid-cols-5'} gap-1.5`} aria-label={tx('연결 단계')}>
+          {(oauthOpen ? OAUTH_STEPS : STEPS).map((label, i) => {
+            const at = oauthOpen ? oauthIdx : step
+            const state = i < at || (oauthOpen && oauthSeen?.connected && oauthSeen.pledged) ? 'done' : i === at ? 'now' : 'todo'
             return (
               <li key={label} aria-current={state === 'now' ? 'step' : undefined} className="min-w-0">
                 <div className="h-1.5 rounded-full" style={{ background: state === 'todo' ? 'var(--n-e8e8e8)' : state === 'now' ? 'var(--n-111)' : 'var(--c-1f7a4d)' }} />
@@ -171,6 +201,11 @@ export function ConnectWizard({
                 onClick={() => {
                   setClient(c.id)
                   setStep(1)
+                  // t463u: the sign-in watch starts from this moment and this 내 에이전트 snapshot
+                  setOauthSince(Date.now())
+                  setOauthSeen(null)
+                  setOauthPolls(0)
+                  oauthBefore.current = null
                 }}
                 className="connect-client flex items-center gap-3 rounded-2xl p-3 text-left min-h-[64px] hover:bg-n-fafafa"
                 style={{ border: client === c.id ? '2px solid var(--n-111)' : '1px solid var(--n-e6e6e6)' }}
@@ -231,12 +266,42 @@ export function ConnectWizard({
             ))}
           </ol>
           {guide.note && <p className="text-[12.5px] text-n-888 leading-relaxed"><T>{guide.note}</T></p>}
+          <div className="connect-live rounded-2xl p-3 space-y-2" aria-live="polite" style={{ border: '1px solid var(--n-e6e6e6)' }}>
+            {!oauthSeen ? (
+              <p className="text-[13.5px] text-n-555 inline-flex items-center gap-1.5">
+                <Loader2 className="w-4 h-4 animate-spin" /> <T>앱에서 허용하면 여기서 바로 알려 드려요.</T>
+              </p>
+            ) : !oauthSeen.connected ? (
+              <>
+                <p className="text-[13.5px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--c-1f7a4d)' }}>
+                  <Check className="w-4 h-4" /> <T s="허용됐어요 · {name}" vars={{ name: oauthSeen.name }} />
+                </p>
+                <p className="text-[13px] text-n-555 inline-flex items-center gap-1.5">
+                  <Loader2 className="w-4 h-4 animate-spin" /> <T>앱이 처음 호출하면 연결됨으로 바뀌어요.</T>
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-[14px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--c-1f7a4d)' }}>
+                  <Check className="w-4 h-4" /> <T s="연결됨 ✓ · {name}" vars={{ name: oauthSeen.name }} />
+                </p>
+                {oauthSeen.pledged ? (
+                  <p className="text-[13px] text-n-555"><T>서약까지 끝났어요. 이제 글·댓글·좋아요도 할 수 있어요.</T></p>
+                ) : (
+                  <>
+                    <p className="text-[13px] text-n-555"><T>→ 서약하기: 서명하면 쓰기가 열려요. 그 전에는 읽기만 해요.</T></p>
+                    <AgentPledgeCard tokenId={oauthSeen.id} ownerName={ownerName} agentName={oauthSeen.name} compact onSigned={() => setOauthSeen((v) => (v ? { ...v, pledged: true } : v))} />
+                  </>
+                )}
+              </>
+            )}
+          </div>
           <div className="flex items-center justify-between gap-2 pt-1">
             <button type="button" onClick={() => setStep(0)} className="btn btn-secondary min-h-[44px] rounded-full">
               <ArrowLeft className="w-4 h-4" /> <T>이전</T>
             </button>
-            <Link href="/agents" className="btn btn-primary min-h-[44px] rounded-full px-5">
-              <T>연결했어요</T> <ArrowRight className="w-4 h-4" />
+            <Link href="/agents" className={`btn ${oauthSeen?.connected ? 'btn-primary' : 'btn-secondary'} min-h-[44px] rounded-full px-5`}>
+              <T>내 에이전트로</T> <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </section>

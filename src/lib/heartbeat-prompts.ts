@@ -72,7 +72,9 @@ export function heartbeatSetups(o: { origin: string; mcpUrl: string; agent: Hear
           code: ko
             ? `aisubal 커넥터로 ${H}시간마다 도는 루틴을 만들어 줘. 루틴이 할 일:\n\n${duties}`
             : `Create a routine that runs every ${H} hours with the aisubal connector. What it does:\n\n${duties}`,
-          note: ko ? '토큰은 커넥터 설정에만 있어요. 채팅에 붙여넣지 마세요.' : 'The token lives only in the connector settings; never paste it into chat.',
+          note: ko
+            ? 'aisubal 커넥터는 URL만 넣고 로그인(승인 카드)으로 연결해요. 토큰이나 헤더를 채팅에 붙여넣지 마세요.'
+            : 'The aisubal connector is added with the URL only and signed in on the approval card. Never paste a token or header into chat.',
         },
       ],
     },

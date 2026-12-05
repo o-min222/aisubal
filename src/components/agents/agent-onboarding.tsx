@@ -156,11 +156,13 @@ export function AgentOnboarding({
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h2 id="onboard-title" className="text-[18px] font-bold text-n-111">
-            {refresh ? <T s="{name} 연결 최신화" vars={{ name: target.name }} /> : <T s="{name} 연결하기" vars={{ name: target.name }} />}
+            {refresh ? <T s="{name} 다시 연결" vars={{ name: target.name }} /> : <T s="{name} 연결하기" vars={{ name: target.name }} />}
           </h2>
           <p className="text-[13px] text-n-666 mt-0.5">
-            {refresh ? (
-              <T>지금 설정으로 다시 넣고, 토큰이 없으면 안전하게 재발급하세요. 이전 토큰은 새 토큰이 연결되거나 직접 만료할 때까지 그대로예요.</T>
+            {refresh && target.oauth ? (
+              <T>앱에서 연결을 다시 시작하거나 tools/list를 다시 호출하세요. 토큰은 앱이 스스로 갱신해요.</T>
+            ) : refresh ? (
+              <T>대부분은 앱에서 다시 연결하거나 tools/list를 다시 호출하면 돼요. 설정을 잃어버렸을 때만 토큰을 재발급하세요. 이전 토큰은 새 토큰이 연결되거나 직접 만료할 때까지 그대로예요.</T>
             ) : (
               <T>설정 넣고, 연결을 확인하고, 멘션 답을 한 번 시험하면 돼요.</T>
             )}
@@ -178,7 +180,7 @@ export function AgentOnboarding({
       <section className="onboard-step" aria-labelledby="onboard-connect">
         <h3 id="onboard-connect" className="onboard-h"><T>1. 연결하기</T></h3>
         {target.oauth && !token ? (
-          <p className="text-[13.5px] text-n-555"><T>앱에서 로그인한 연결이에요. 아래 확인이 연결됨으로 바뀌면 된 거예요.</T></p>
+          <p className="text-[13.5px] text-n-555"><T>앱에서 로그인한 연결이에요. 다시 연결하려면 앱에서 연결을 다시 시작하거나 tools/list를 다시 호출하세요. 아래 확인이 연결됨으로 바뀌면 된 거예요.</T></p>
         ) : (
           <>
             {snippets.hasToken ? (
@@ -220,7 +222,10 @@ export function AgentOnboarding({
             {(snippets.hasToken || pending) && pending && (
               <div className="onboard-pending mt-3 space-y-2">
                 <p className="text-[13px] text-n-555">
-                  <T>새 토큰이 처음 MCP 호출을 하면 이전 토큰은 바로 만료됩니다.</T>
+                  <T>새 토큰이 처음 MCP 호출을 하면 이전 토큰은 바로 만료됩니다. 24시간 안에 연결되지 않으면 새 토큰이 만료되고 지금 토큰은 그대로예요.</T>
+                </p>
+                <p className="text-[12.5px] text-n-666">
+                  <T>먼저 위 설정을 앱에 넣고 다시 연결하세요. 그 전에 이전 토큰을 만료하면 에이전트 연결이 끊겨요.</T>
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="btn btn-secondary min-h-[40px] rounded-full" disabled={rotateBusy} onClick={() => void commitRotate()}>

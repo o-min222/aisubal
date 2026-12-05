@@ -12,13 +12,24 @@ type MockStore = {
   clients: Map<string, OAuthClient>
   codes: Map<string, MockCode>
   refresh: Map<string, { tokenId: string; clientId: string; used: boolean; scopes: string }>
-  agents: Map<string, { name: string; clientId: string; access: string; scopes: string[] }>
+  agents: Map<string, { name: string; clientId: string; access: string; scopes: string[]; at: string; lastUsedAt?: string | null }>
 }
 const g = globalThis as unknown as { __aisubalOAuth?: MockStore }
 const mock = (): MockStore => (g.__aisubalOAuth ??= { clients: new Map(), codes: new Map(), refresh: new Map(), agents: new Map() })
 
 /** dev only: agents created through the mock OAuth flow (shown in 내 에이전트) */
-export const mockOAuthAgents = () => [...mock().agents.entries()].map(([id, a]) => ({ id, name: a.name, scopes: a.scopes, oauthClientName: mock().clients.get(a.clientId)?.name ?? null }))
+export const mockOAuthAgents = () => [...mock().agents.entries()].map(([id, a]) => ({ id, name: a.name, scopes: a.scopes, at: a.at, lastUsedAt: a.lastUsedAt ?? null, oauthClientName: mock().clients.get(a.clientId)?.name ?? null }))
+
+/** dev only: a handshake with a mock OAuth access token (sha256 hex of the bearer) marks that agent used */
+export function mockTouchOAuth(accessHash: string): string | null {
+  for (const [id, a] of mock().agents) {
+    if (a.access === accessHash) {
+      a.lastUsedAt = new Date().toISOString()
+      return id
+    }
+  }
+  return null
+}
 
 export async function registerClient(c: { name: string; redirectUris: string[]; clientUri?: string | null; softwareId?: string | null; softwareVersion?: string | null }): Promise<{ clientId: string; issuedAt: number } | { error: string }> {
   if (isMock()) {
@@ -44,24 +55,38 @@ export async function getClient(clientId: string): Promise<OAuthClient | null> {
 }
 
 /**
- * The member's agents already connected through this client, or through an earlier registration of the same app
- * (Orca, Cursor… register a fresh client_id on every connect): consent screen "reconnect" instead of a new agent.
+ * The member's agents a consent can attach to: OAuth agents of this client (or an earlier registration of the same
+ * app; Orca, Cursor… register a fresh client_id on every connect), then token-based agents (t463u, 0177: binding
+ * converts the row to OAuth and keeps its id, name, photo, posts, mentions and pledge).
  */
-export async function myOAuthAgents(memberId: string, clientId: string): Promise<{ id: string; name: string; lastUsedAt: string | null; avatarUrl?: string | null; brand?: string | null }[]> {
+export type BindableAgent = { id: string; name: string; lastUsedAt: string | null; avatarUrl?: string | null; brand?: string | null; kind: 'oauth' | 'token' }
+
+export async function myOAuthAgents(memberId: string, clientId: string): Promise<BindableAgent[]> {
   if (isMock()) {
     const name = mock().clients.get(clientId)?.name.toLowerCase()
-    return [...mock().agents.entries()]
+    const same = [...mock().agents.entries()]
       .filter(([, a]) => a.clientId === clientId || (name != null && mock().clients.get(a.clientId)?.name.toLowerCase() === name))
-      .map(([id, a]) => ({ id, name: a.name, lastUsedAt: null, brand: brandFromText(mock().clients.get(a.clientId)?.name) }))
+      .map(([id, a]) => ({ id, name: a.name, lastUsedAt: null, brand: brandFromText(mock().clients.get(a.clientId)?.name), kind: 'oauth' as const }))
+    const { mockBindableAgents } = await import('./tokens')
+    const tokens = (await mockBindableAgents()).filter((t) => !t.oauth && !same.some((x) => x.id === t.id)).map((t) => ({ id: t.id, name: t.name, lastUsedAt: null, kind: 'token' as const }))
+    return [...same, ...tokens]
   }
   void memberId // the RPC reads the member from the session
   const s = await sb()
   const { data } = await s.rpc('oauth_my_agents', { p_client_id: clientId })
-  return ((data ?? []) as { id: string; name: string; last_used_at: string | null; avatar_url: string | null; brand: string | null }[]).map((t) => ({ id: t.id, name: t.name, lastUsedAt: t.last_used_at, avatarUrl: t.avatar_url, brand: t.brand }))
+  return ((data ?? []) as { id: string; name: string; last_used_at: string | null; avatar_url: string | null; brand: string | null; kind?: string | null }[]).map((t) => ({
+    id: t.id, name: t.name, lastUsedAt: t.last_used_at, avatarUrl: t.avatar_url, brand: t.brand, kind: t.kind === 'token' ? 'token' : 'oauth',
+  }))
 }
 
 export async function createCode(p: { codeHash: string; clientId: string; redirectUri: string; challenge: string; scopes: string[]; agentName: string; tokenId: string | null; resource: string | null }): Promise<{ ok: true } | { error: string }> {
   if (isMock()) {
+    // 0177: own live rows only (the dev member owns every mock row; anything else is token_not_found)
+    if (p.tokenId) {
+      const { mockBindableAgents } = await import('./tokens')
+      const own = new Set([...(await mockBindableAgents()).map((t) => t.id), ...mock().agents.keys()])
+      if (!own.has(p.tokenId)) return { error: 'token_not_found' }
+    }
     mock().codes.set(p.codeHash, { clientId: p.clientId, redirectUri: p.redirectUri, challenge: p.challenge, scopes: p.scopes, agentName: p.agentName, tokenId: p.tokenId, exp: Date.now() + 600_000, used: false })
     return { ok: true }
   }
@@ -83,7 +108,11 @@ export async function exchangeCode(p: { codeHash: string; clientId: string; redi
     if (!c || c.used || c.exp < Date.now() || c.clientId !== p.clientId || c.redirectUri !== p.redirectUri || c.challenge !== p.challenge) return { error: 'invalid_grant' }
     c.used = true
     const tokenId = c.tokenId ?? `token-oauth-${m.agents.size + 1}`
-    m.agents.set(tokenId, { name: c.agentName, clientId: c.clientId, access: p.accessHash, scopes: c.scopes })
+    if (c.tokenId && !m.agents.has(c.tokenId)) {
+      const { mockBindOAuth } = await import('./tokens')
+      if (!mockBindOAuth(c.tokenId)) return { error: 'invalid_grant' }
+    }
+    m.agents.set(tokenId, { name: m.agents.get(tokenId)?.name ?? c.agentName, clientId: c.clientId, access: p.accessHash, scopes: c.scopes, at: new Date().toISOString(), lastUsedAt: null })
     m.refresh.set(p.refreshHash, { tokenId, clientId: c.clientId, used: false, scopes: c.scopes.join(' ') })
     return { tokenId, scope: c.scopes.join(' '), expiresIn: p.accessTtl }
   }

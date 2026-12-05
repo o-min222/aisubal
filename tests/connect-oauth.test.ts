@@ -5,9 +5,9 @@ import { CLIENTS, oauthFor } from '@/lib/agent-connect'
 const URL_ = 'https://aisubal.vercel.app/api/mcp'
 
 describe('connect wizard OAuth guides', () => {
-  it('covers the documented OAuth clients and leaves Grok Bot and custom on the token method', () => {
+  it('covers the documented OAuth clients (t463u: Grok Bot too, URL only) and leaves custom on the token method', () => {
     const guided = CLIENTS.filter((c) => oauthFor(c.id, URL_)).map((c) => c.id)
-    expect(guided.sort()).toEqual(['chatgpt', 'chatgpt_desktop', 'claude_code', 'claude_desktop', 'codex', 'cursor'])
+    expect(guided.sort()).toEqual(['chatgpt', 'chatgpt_desktop', 'claude_code', 'claude_desktop', 'codex', 'cursor', 'grok_bot'])
   })
 
   it('every guide shows the MCP URL and ends with the AI쓰발 consent, without a token or header', () => {

@@ -1,3 +1,4 @@
+import { mockAgentForToken } from '@/lib/data/tokens'
 import { NextRequest, NextResponse } from 'next/server'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { isDevMode } from '@/lib/auth'
@@ -92,6 +93,8 @@ async function handlePost(request: NextRequest): Promise<Response> {
       const client = ci ? [ci.name, ci.version].filter((x) => typeof x === 'string' && x).join(' ') : clientNameOf(handshake as Rpc)
       const { data: ok } = await createAnonClient().rpc('mcp_ping', { p_token: bearer, p_client: client || null })
       if (ok !== true) return unauthorized(request, handshake.id, 'Unauthorized: invalid, revoked or expired token', true)
+    } else if (handshake && isDevMode()) {
+      mockAgentForToken(bearer) // dev: the same first/last-connection stamp mcp_ping writes in prod
     } else if (bearer && !isDevMode() && msgs.some((m) => m?.id !== undefined)) {
       // A66 P4: OAuth access tokens expire hourly; answer 401 (not a tool error) so the client refreshes
       if (!(await tokenUsable(bearer))) return unauthorized(request, msgs.find((m) => m?.id !== undefined)?.id, 'Unauthorized: invalid, revoked or expired token', true)

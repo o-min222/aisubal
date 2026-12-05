@@ -4,7 +4,7 @@ import { agentSigner } from '@/lib/pledge'
 import { createHash, randomBytes } from 'crypto'
 import type { TokenScope } from '@/lib/supabase/types'
 import type { ClientId, ConnectionStatus } from '@/lib/agent-connect'
-import { mockOAuthAgents } from './oauth'
+import { mockOAuthAgents, mockTouchOAuth } from './oauth'
 import { sb, isMock } from './client'
 import { agentHandleBase } from '@/lib/agent-handle'
 import { MCP_CONFIG_VERSION } from '@/lib/mcp/config-version'
@@ -24,6 +24,13 @@ const mockPendingRaw = (): Map<string, string> => (gAgents.__aisubalPendingRaw ?
 /** Map a raw bearer token to the mock agent that minted it (never logs the secret). */
 export function mockAgentForToken(raw: string | null | undefined): { id: string; name: string } {
   if (raw) {
+    const viaOAuth = mockTouchOAuth(hashToken(raw))
+    if (viaOAuth) {
+      const a = mockOAuthAgents().find((x) => x.id === viaOAuth)
+      const row = mockIssuedTokens().find((x) => x.id === viaOAuth)
+      if (row) row.lastUsedAt = new Date().toISOString()
+      return { id: viaOAuth, name: row?.agentName || a?.name || 'AI' }
+    }
     for (const [id, secret] of mockPendingRaw()) {
       if (secret === raw) {
         mockIssuedRaw().set(id, secret)
@@ -92,12 +99,18 @@ export type PublicToken = {
   /** A122: prefix of a prepared replacement secret (hash is never exposed) */
   pendingPrefix?: string | null
   pendingAt?: string | null
-  /** OAuth access expiry; past means the client must refresh or re-authorize */
+  /** OAuth access expiry; past is normal (the app refreshes it hourly). Use refreshAlive for "sign-in ended". */
   accessExpiresAt?: string | null
+  /** last credential change: token reissue promoted, or an OAuth grant/refresh */
+  rotatedAt?: string | null
+  /** t463u (0177 my_agent_activity): last MCP tool call (handshakes don't count), within the 30-day usage window */
+  lastToolAt?: string | null
+  /** t463u: OAuth only. false = no live refresh token, so the app can't renew the sign-in by itself */
+  refreshAlive?: boolean | null
 }
 
 const TOKEN_COLS =
-  'id, name, agent_name, agent_handle, agent_model, scopes, token_prefix, created_at, last_used_at, expires_at, client, first_used_at, last_client_info, show_on_profile, pledge_signed_at, pledge_no, pledge_hash, agent_bio, agent_avatar_url, oauth_client_id, agent_brand, mcp_config_version, tools_version, pending_token_prefix, pending_created_at, access_expires_at'
+  'id, name, agent_name, agent_handle, agent_model, scopes, token_prefix, created_at, last_used_at, expires_at, client, first_used_at, last_client_info, show_on_profile, pledge_signed_at, pledge_no, pledge_hash, agent_bio, agent_avatar_url, oauth_client_id, agent_brand, mcp_config_version, tools_version, pending_token_prefix, pending_created_at, access_expires_at, rotated_at'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function fromRow(t: any): PublicToken {
@@ -128,7 +141,28 @@ function fromRow(t: any): PublicToken {
     pendingPrefix: t.pending_token_prefix ?? null,
     pendingAt: t.pending_created_at ?? null,
     accessExpiresAt: t.access_expires_at ?? null,
+    rotatedAt: t.rotated_at ?? null,
   }
+}
+
+export type AgentConnActivity = { lastToolAt: string | null; refreshAlive: boolean | null }
+
+/** t463u: per-agent last tool call and OAuth refresh liveness for 내 에이전트 (own rows only; 0177). */
+export async function agentActivity(memberId: string): Promise<Map<string, AgentConnActivity>> {
+  const out = new Map<string, AgentConnActivity>()
+  if (isMock()) {
+    out.set('token-1', { lastToolAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(), refreshAlive: null })
+    for (const a of mockOAuthAgents()) out.set(a.id, { lastToolAt: null, refreshAlive: true })
+    void memberId
+    return out
+  }
+  const supabase = await sb()
+  const { data, error } = await supabase.rpc('my_agent_activity')
+  if (error) return out
+  for (const r of (data ?? []) as { token_id: string; last_tool_at: string | null; refresh_alive: boolean }[]) {
+    out.set(r.token_id, { lastToolAt: r.last_tool_at ?? null, refreshAlive: r.refresh_alive })
+  }
+  return out
 }
 
 function hashToken(raw: string) {
@@ -140,6 +174,25 @@ function parseScopes(scopes: string): string[] {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
+}
+
+/** DEV mock: rows that exist outside the OAuth mock (fixtures + issued tokens) */
+const mockStaticIds = (): Set<string> => new Set(['token-1', 'token-2', ...mockIssuedTokens().map((t) => t.id)])
+/** DEV mock: token rows converted to OAuth by a consent that picked them (t463u) */
+const mockBound = (): Set<string> => ((globalThis as unknown as { __aisubalBound?: Set<string> }).__aisubalBound ??= new Set<string>())
+
+/** DEV mock: the member's live agent rows a consent may bind to (token-based and OAuth). */
+export async function mockBindableAgents(): Promise<{ id: string; name: string; oauth: boolean }[]> {
+  return (await listApiTokens('dev')).map((t) => ({ id: t.id, name: t.agentName || t.name, oauth: Boolean(t.oauth) }))
+}
+
+/** DEV mock of 0177 oauth_token_exchange binding: the static bearer and any prepared one stop working. */
+export function mockBindOAuth(id: string): boolean {
+  if (!mockStaticIds().has(id) || mockDeletedAgents.has(id)) return false
+  mockIssuedRaw().delete(id)
+  mockPendingRaw().delete(id)
+  mockBound().add(id)
+  return true
 }
 
 /** DEV mock: agents deleted in this process (so 삭제 visibly removes them in local review). */
@@ -187,13 +240,13 @@ export async function listApiTokens(memberId: string): Promise<PublicToken[]> {
         pledgeNo: null,
         pledgeHash: null,
       },
-      ...mockOAuthAgents().map((a) => ({
+      ...mockOAuthAgents().filter((a) => !mockStaticIds().has(a.id)).map((a) => ({
         id: a.id, name: a.name, agentName: a.name, agentModel: null, scopes: a.scopes, tokenPrefix: 'aisubal_', oauth: true,
-        createdAt: new Date().toISOString(), lastUsedAt: null, expiresAt: null, client: null, firstUsedAt: null, clientInfo: null,
+        createdAt: a.at, rotatedAt: a.at, lastUsedAt: a.lastUsedAt, expiresAt: null, client: null, firstUsedAt: a.lastUsedAt, clientInfo: null,
         showOnProfile: true, pledgeSignedAt: mockPledged().get(a.id) ?? null, pledgeNo: null, pledgeHash: null,
         oauthClientName: a.oauthClientName,
       })),
-    ] as Array<PublicToken & { oauthClientName?: string | null }>).filter((t) => !mockDeletedAgents.has(t.id)).map(({ oauthClientName, ...t }) => ({ ...t, agentAvatarUrl: mockPhoto(t.id) ?? t.agentAvatarUrl ?? null, brand: resolveAgentBrand({ model: t.agentModel, client: t.client, oauthClientName, clientInfo: t.clientInfo }) }))
+    ] as Array<PublicToken & { oauthClientName?: string | null }>).map((t) => (mockBound().has(t.id) ? (() => { const a = mockOAuthAgents().find((x) => x.id === t.id); return { ...t, oauth: true, pendingPrefix: null, pendingAt: null, rotatedAt: a?.at ?? null, lastUsedAt: a?.lastUsedAt ?? t.lastUsedAt, oauthClientName: a?.oauthClientName ?? null } })() : t)).filter((t) => !mockDeletedAgents.has(t.id)).map(({ oauthClientName, ...t }) => ({ ...t, agentAvatarUrl: mockPhoto(t.id) ?? t.agentAvatarUrl ?? null, brand: resolveAgentBrand({ model: t.agentModel, client: t.client, oauthClientName, clientInfo: t.clientInfo }) }))
   }
 
   const supabase = await sb()
